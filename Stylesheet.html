@@ -245,11 +245,12 @@
   .boule-toile { display: block; width: 100%; height: auto; }
   .boule-invite {   /* posée sur la bande de l'équateur (hauteur calculée par monterGlobe) */
     position: absolute; left: 50%; top: 66%; width: 58%; transform: translate(-50%, -50%); pointer-events: none;
-    font: 700 13px/1.3 var(--texte); letter-spacing: .14em; text-transform: uppercase; text-align: center;
-    color: var(--or-pale); text-shadow: 0 1px 0 rgba(60, 0, 8, .8), 0 0 12px rgba(60, 0, 8, .7);
+    font: 800 14px/1.3 var(--texte); letter-spacing: .14em; text-transform: uppercase; text-align: center;
+    color: #fff;   /* du blanc franc, détouré de sombre : lisible sur le rouge comme sur les dorures */
+    text-shadow: 0 1px 1px rgba(40, 0, 6, .95), 0 0 6px rgba(40, 0, 6, .9), 0 0 16px rgba(40, 0, 6, .7);
     animation: invite 2.2s ease-in-out infinite;
   }
-  @keyframes invite { 50% { opacity: .55; } }
+  @keyframes invite { 50% { opacity: .8; } }   /* un battement léger : à .55, le texte devenait illisible une seconde sur deux */
 
   .entree { animation: entree .6s .3s cubic-bezier(.2, .9, .3, 1) both; }
   @keyframes entree { from { transform: translateY(18px); opacity: 0; } }
