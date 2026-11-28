@@ -60,13 +60,13 @@
 
   var TITRES_PAQUET = {
     'premier':    'Ton nom t’attend dans ce paquet',
-    'changement': 'Ta nouvelle personne est dans le paquet',
+    'changement': 'Ton nom t’attend dans ce paquet',   // on vient de cliquer « Changer » : inutile de le redire
     'échange':    'Échange fait ! Ta nouvelle personne t’attend',
     'remélangé':  'Ton nom t’attend dans ce paquet'   // un tirage refait par l'organisateur se découvre comme le premier
   };
   var LIGNES_NOM = {
     'premier':    '',   // au premier tirage, le prénom se suffit à lui-même
-    'changement': 'Ta nouvelle personne',
+    'changement': '',   // ça coule de source : on vient de cliquer « Changer »
     'échange':    'Après l’échange, tu gâtes',
     'remélangé':  ''    // le remélange regarde l'organisateur : le participant voit juste son prénom
   };
@@ -125,7 +125,7 @@
   function renderActions() {
     var l = $('actions');
     if (S.attente) { l.textContent = 'Changement demandé : en attente d’un échange.'; return; }
-    if (S.aChange) { l.textContent = 'Tu as déjà utilisé ton changement.'; return; }
+    if (S.aChange) { l.textContent = ''; l.hidden = true; return; }   // plus d'option, rien à proposer
     l.innerHTML = 'Envie d’un autre nom ? <button class="lien" id="b-changer">Changer de secret santa</button> (une seule fois)';
     $('b-changer').addEventListener('click', demanderChanger);
   }

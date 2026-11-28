@@ -117,8 +117,9 @@ means the page replays the reveal; the page clears it once played.
   and ring turn with it; no window reflection. Without WebGL2: a gift to
   open, then the name in gold letters.
 - **Below the name**: "Envie d'un autre nom ? Changer de secret santa (une
-  seule fois)", then "Tu as déjà utilisé ton changement" or the waiting
-  message. The confirmation says what will happen (hat, swap or waiting
+  seule fois)"; nothing once the change is used (no option left, nothing to
+  say), or the waiting message. After a change, no line above the name: the
+  person has just clicked « Changer ». The confirmation says what will happen (hat, swap or waiting
   line), from a dry run on the server.
 - **What the browser receives**: your name, your person, why it changed, the
   flags above, and the other participants' names for the bauble's reel.
