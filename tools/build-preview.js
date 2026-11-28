@@ -43,6 +43,10 @@ ${lire('tools/faux-classeur.js')}
 <script>
 var CLE_APERCU = 'noel-apercu';
 if (/[?&]neuf\\b/.test(location.search)) localStorage.removeItem(CLE_APERCU);
+// Pour essayer les cas lents ou en panne : ?latence=1500 (ms par aller-retour, 180 sinon),
+// ?panne=changer (cet appel échoue comme un réseau coupé).
+var LATENCE = +((/[?&]latence=(\\d+)/.exec(location.search) || [])[1] || 180);
+var PANNE = (/[?&]panne=(\\w+)/.exec(location.search) || [])[1] || '';
 var classeurApercu = FauxClasseur.Classeur.depuisJSON(localStorage.getItem(CLE_APERCU) || ${JSON.stringify(depart)});
 var SpreadsheetApp = FauxClasseur.fauxSpreadsheetApp(function () { return classeurApercu; });
 var LockService = { getScriptLock: function () { return { tryLock: function () { return true; }, releaseLock: function () {} }; } };
@@ -64,12 +68,13 @@ window.google = { script: { run: (function () {
       var s = succes, e = echec;
       succes = echec = null;
       setTimeout(function () {   // la latence d'un vrai aller-retour
+        if (nom === PANNE) { if (e) e(new Error('panne simulée : ' + nom)); return; }
         var r;
         try { r = window[nom](JSON.parse(JSON.stringify(req))); }
         catch (err) { if (e) e(err); else console.error(err); return; }
         localStorage.setItem(CLE_APERCU, classeurApercu.versJSON());
         if (s) s(JSON.parse(JSON.stringify(r)));   // comme Apps Script : la réponse est sérialisée
-      }, 180);
+      }, LATENCE);
     };
   });
   return api;
