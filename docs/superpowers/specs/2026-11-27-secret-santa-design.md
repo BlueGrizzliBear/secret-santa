@@ -10,9 +10,10 @@ code, and finds out who they're giving a present to. The draw is one-way: A
 gives to B, and B gives to whoever the draw says — maybe A, maybe not.
 
 The twist is one **sucre d'orge** 🍬 each: a single chance to bend luck. You
-either change the person you give to, or lock your own draw and peek at three
-letters of someone's Secret Santa. The point is fun and suspense among
-friends, not security.
+either change the person you give to, or peek at three letters of the name of
+someone's Secret Santa, provided that Santa has locked their draw. Locking is
+free, and reading locks you too. The point is fun and suspense among friends,
+not security.
 
 It's a sibling of the Halloween app: same plumbing (a Google Sheet in the
 organiser's Drive, an Apps Script web app), Christmas look.
@@ -182,29 +183,43 @@ it also warns that they'll probably have to wait for someone else to change.
 3. **Wait.** Otherwise they join the line: `En attente depuis` = now,
    `A changé` set. They keep their person until a swap or a group reset.
 
-A wait can't be cancelled. A waiting person has no point left, so they can't
-lock either.
+A wait can't be cancelled, and a waiting person can't lock: their person may
+still change in a swap.
 
-### Lock and letters — one button, two states
+### Three actions
 
-**Unlocked:** "Dépenser mon sucre d'orge : verrouiller et lire 3 lettres".
-Allowed when: they have a person, aren't locked, aren't waiting, have a point.
+| # | Button | Costs | Allowed when |
+|---|---|---|---|
+| 1 | Dépenser mon sucre d'orge : changer de personne | 1 | has a person, not locked, not waiting, has a point |
+| 2 | 🔒 Verrouiller ma personne | free | has a person, not locked, not waiting |
+| 3 | Dépenser mon sucre d'orge : lire 3 lettres | 1 | has a person, not waiting, has a point |
 
-1. A warning: locking is forever.
-2. The server locks them. Locking on its own costs nothing.
-3. If no one else is locked (no row they could read), a popup says to come
-   back once others have locked, and that their sucre d'orge is given back.
-   Nothing was taken, so there's nothing to undo.
-4. Otherwise the table switches to pick mode (§10). Leaving pick mode without
+Only a locked Santa can be read, and reading needs you to be locked as well.
+
+**Lock (2).** A warning: locking is forever, and the change button goes away
+for good. Then a 🔒 sits next to their person, and the row of their person
+becomes readable by everyone else.
+
+**Letters (3).**
+
+1. If they aren't locked yet, they get the lock warning first, and are locked
+   when they accept. Refusing stops here, nothing spent.
+2. If no one else is locked, so there's no row they could read: the
+   **first-person popup**. It says they're now locked, shows the list of
+   participants with their Santas (none of them locked yet), and asks them to
+   come back once others have locked. The sucre d'orge stays theirs.
+3. Otherwise the table switches to pick mode (§10). Leaving pick mode without
    choosing keeps the point.
 
-**Locked:** the button becomes "Dépenser mon sucre d'orge : lire 3 lettres",
-and a 🔒 sits next to their person.
+Because pressing 3 locks you, the next person to press it always has at least
+one Santa to read. So at most one person, the first, ever sees the popup
+(until a full reset).
 
 ### Reading letters
 
-They pick row X. Allowed when: they're locked, have a point, X has a Santa,
-that Santa is locked and isn't them, and they haven't already read X.
+They pick row X in pick mode. Allowed when: they're locked, have a point, X
+has a Santa, that Santa is locked and isn't them, and they haven't already
+read X.
 
 Take the Santa's name, keep letters only, uppercase, accents removed. Pick
 three different positions at random, shuffle the letters, store them in
@@ -224,6 +239,7 @@ design:
  ├───────────────────────────────────────────────────────┤
  │  🍬 Il te reste 1 sucre d'orge                        │
  │  [ Dépenser mon sucre d'orge : changer de personne ]  │
+ │  [ 🔒 Verrouiller ma personne · gratuit ]             │
  │  [ Dépenser mon sucre d'orge : lire 3 lettres ]       │
  ├───────────────────────────────────────────────────────┤
  │  Qui est le Père Noël de… ?                           │
@@ -335,6 +351,9 @@ deploying.
 ## 15. Calls made without the organiser (check these)
 
 - The point is called **sucre d'orge** 🍬.
+- Reading letters needs you to be locked, and button 3 locks you first if
+  you aren't (this is what keeps the first-person popup to one person).
+- A waiting person can't lock.
 - Login is the 4-digit code alone, since codes are unique.
 - A third hidden tab, **Indices**, holds bought hints. Tirages is hidden too.
 - Points are derived from what was spent, not stored.
