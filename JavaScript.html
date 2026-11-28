@@ -214,11 +214,17 @@
           function (m) { if ($('admin-erreur')) $('admin-erreur').textContent = m; });
   }
 
+  var SUCRE_DORGE = '<svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">' +
+    '<path d="M10.6 14.6V5.7a3.2 3.2 0 0 0-6.4 0v.9" fill="none" stroke="#fffaf2" stroke-width="3" stroke-linecap="round"/>' +
+    '<path d="M10.6 14.6V5.7a3.2 3.2 0 0 0-6.4 0v.9" fill="none" stroke="#d8262f" stroke-width="3" stroke-dasharray="1.5 1.8"/></svg>';
+
   function afficherAdmin(r) {
     var lignes = r.participants.map(function (x) {
-      var st = STATUTS[x.statut];
-      return '<li><label><input type="checkbox" value="' + echap(x.nom) + '"><span>' + echap(x.nom) + '</span>' +
-             '<span class="code">' + echap(x.code || '—') + '</span><span class="' + st[0] + '">' + st[1] + '</span></label></li>';
+      var st = STATUTS[x.statut], n = echap(x.nom);
+      return '<li><label><input type="checkbox" value="' + n + '"><span>' + n + '</span>' +
+             '<span class="code">' + echap(x.code || '—') + '</span><span class="' + st[0] + '">' + st[1] + '</span></label>' +
+             (x.peutRendre ? '<button class="rendre" type="button" data-action="rendre" data-nom="' + n + '" title="Rendre son changement à ' + n +
+                             '" aria-label="Rendre son changement à ' + n + '">' + SUCRE_DORGE + '</button>' : '<span></span>') + '</li>';
     }).join('');
     ouvrirFenetre('Super Admin',
       (r.alerte ? '<p class="alerte" role="alert">' + echap(r.alerte) + '</p>' : '') +
@@ -232,6 +238,7 @@
         '<ul class="admin-liste" id="admin-liste">' + lignes + '</ul>' +
         '<button class="bouton principal" id="admin-groupe" disabled>Remélanger la sélection</button>' +
         '<p class="raison">Leurs personnes sont redistribuées entre elles : personne ne retombe sur la même, ni sur soi. Les autres ne bougent pas. Chacune peut de nouveau changer une fois, et découvre son nom à sa prochaine visite.</p>' +
+        '<p class="raison">' + SUCRE_DORGE + ' Sur la ligne de quelqu’un qui a déjà changé : lui rendre son changement. Il garde sa personne et peut changer une fois de plus.</p>' +
       '</div>' +
       '<div class="bloc">' +
         '<button class="bouton danger" id="admin-tout">Tout réinitialiser</button>' +
@@ -247,6 +254,16 @@
       var n = coches().length;
       $('admin-groupe').disabled = n < r.groupeMin;
       $('admin-groupe').textContent = n < r.groupeMin ? 'Remélanger la sélection' : 'Remélanger ces ' + n + ' personnes';
+    });
+    $('admin-liste').addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-action="rendre"]');
+      if (!b) return;
+      b.disabled = true;
+      appel('adminRendreChangement', { motDePasse: mdpAdmin, nom: b.dataset.nom }, function (rep) {
+        toast(rep.message);
+        afficherAdmin(rep);
+        if (S && S.nom === b.dataset.nom) rafraichir(true);
+      }, function (m) { b.disabled = false; toast(m); });
     });
     $('admin-groupe').addEventListener('click', function () {
       var groupe = coches(), bouton = this;

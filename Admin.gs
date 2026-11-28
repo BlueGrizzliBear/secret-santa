@@ -179,6 +179,17 @@ function adminRemelanger(req) {
   });
 }
 
+/** Rend à quelqu'un son unique changement (voir rendreChangement_). */
+function adminRendreChangement(req) {
+  return commeAdmin_(req, () => {
+    const { etat } = lirePourAdmin_();
+    const nom = String((req && req.nom) || '');
+    rendreChangement_(etat, nom);
+    ecrireTirages_(etat);
+    return Object.assign(panneau_(), { message: nom + ' peut de nouveau changer une fois.' });
+  });
+}
+
 /** Efface tous les tirages. Marche même sur une feuille incohérente : c'est le remède. */
 function adminToutReinitialiser(req) {
   return commeAdmin_(req, () => {
@@ -210,7 +221,9 @@ function panneau_() {
     participants: participants.map(p => ({
       nom: p.nom,
       code: p.code,
-      statut: fiche(p.nom) && fiche(p.nom).attente !== null ? 'attente' : p.venu ? 'ouvert' : 'jamais'
+      statut: fiche(p.nom) && fiche(p.nom).attente !== null ? 'attente' : p.venu ? 'ouvert' : 'jamais',
+      // A changé et n'attend pas : le Super Admin peut lui rendre son changement (le sucre d'orge sur sa ligne).
+      peutRendre: !!(fiche(p.nom) && fiche(p.nom).aChange && fiche(p.nom).attente === null)
     })),
     total: participants.length,
     tires: etat ? etat.noms.filter(n => etat.fiches[n].destinataire).length : 0,

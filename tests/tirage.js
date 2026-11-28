@@ -163,6 +163,31 @@ module.exports = function () {
     verifie('changer sans avoir encore tiré : refusé', !!refus(() => g.changer_(e3, 'A')), true);
   }
 
+  section('Rendre son changement (Super Admin)');
+  {
+    const g = bacASable({ fichiers: ['Tirage.gs'] });
+    const e = etatAvec(g, ['A', 'B', 'C', 'D'], ['A>B']);
+    g.changer_(e, 'A');
+    const personne = e.fiches.A.destinataire;
+    verifie('A a changé : plus de plan de changement', g.planChangement_(e, 'A'), null);
+    g.rendreChangement_(e, 'A');
+    verifie('le changement rendu, A peut de nouveau changer', e.fiches.A.aChange, false);
+    verifie('…et son plan revient', g.planChangement_(e, 'A'), 'chapeau');
+    verifie('…en gardant sa personne', e.fiches.A.destinataire, personne);
+    verifie('…sans révélation à rejouer', e.fiches.A.aDevoiler && e.fiches.A.pourquoi !== 'changement', false);
+    let avant = photo(e);
+    verifie('rendre à qui n\'a pas changé : refusé', !!refus(() => g.rendreChangement_(e, 'B')), true);
+    verifie('…sans rien changer', photo(e), avant);
+    verifie('rendre à un inconnu : refusé', !!refus(() => g.rendreChangement_(e, 'Zoé')), true);
+    // Qui attend un échange retomberait dans la file en changeant : le lui rendre ne le débloque pas.
+    const e2 = etatAvec(g, ['A', 'B', 'C', 'D'], ['A>B', 'B>C', 'C>D', 'D>A']);
+    g.changer_(e2, 'A');
+    avant = photo(e2);
+    const msg = refus(() => g.rendreChangement_(e2, 'A'));
+    verifie('rendre à qui attend un échange : refusé, en disant quoi faire', /remélange/i.test(msg || ''), true);
+    verifie('…sans rien changer', photo(e2), avant);
+  }
+
   section('Remélanger une sélection (Super Admin)');
   let rates = 0;
   for (let graine = 1; graine <= 60; graine++) {

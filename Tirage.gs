@@ -252,6 +252,18 @@ function remelanger_(etat, groupe) {
   });
 }
 
+/**
+ * Super Admin : rend à quelqu'un son unique changement. Il garde sa personne.
+ * Pas à qui attend un échange : en changeant, il retomberait dans la file.
+ */
+function rendreChangement_(etat, qui) {
+  const f = fiche_(etat, qui);
+  if (f.attente !== null) refuser_('« ' + qui + ' » attend un échange : lui rendre son changement ne le débloquerait pas. ' +
+                                   'Remélange-le plutôt avec deux autres personnes.');
+  if (!f.aChange) refuser_('« ' + qui + ' » n\'a pas encore utilisé son changement.');
+  f.aChange = false;
+}
+
 /** Efface tous les tirages et les changements. Les visites restent. */
 function toutReinitialiser_(etat) {
   etat.noms.forEach(n => {

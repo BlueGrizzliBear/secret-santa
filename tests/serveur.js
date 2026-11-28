@@ -232,7 +232,20 @@ module.exports = function () {
               JSON.stringify(g.adminEtat({ motDePasse: MDP })), JSON.stringify(a));
     }
 
-    verifie('remélanger 2 personnes : refusé', g.adminRemelanger({ motDePasse: MDP, noms: ['Alice', 'Bruno'] }).ok, false);
+    // Rendre son changement à quelqu'un : un bouton sur sa ligne, seulement s'il a changé et n'attend pas.
+    const peutRendre = () => g.adminEtat({ motDePasse: MDP }).participants.filter(p => p.peutRendre).map(p => p.nom).join();
+    verifie('personne n\'a encore changé : aucun changement à rendre', peutRendre(), '');
+    verifie('Alice change', g.changer({ code: g.code('Alice') }).ok, true);
+    verifie('…le Super Admin peut lui rendre son changement, à elle seule', peutRendre(), 'Alice');
+    verifie('mauvais mot de passe : refusé', g.adminRendreChangement({ motDePasse: 'faux', nom: 'Alice' }).ok, false);
+    let photo = photoTirages(g);
+    verifie('rendre à qui n\'a pas changé : refusé', g.adminRendreChangement({ motDePasse: MDP, nom: 'Bruno' }).ok, false);
+    verifie('…sans rien écrire', photoTirages(g), photo);
+    const rendu = g.adminRendreChangement({ motDePasse: MDP, nom: 'Alice' });
+    verifie('rendre son changement à Alice', rendu.ok && /Alice/.test(rendu.message), true);
+    verifie('…le panneau suit : plus rien à rendre', rendu.participants.filter(p => p.peutRendre).length, 0);
+    verifie('…et Alice peut de nouveau changer', g.entrer({ code: g.code('Alice') }).aChange, false);
+
     const avant = tirages(g);
     const r = g.adminRemelanger({ motDePasse: MDP, noms: ['Alice', 'Bruno', 'Camille'] });
     verifie('remélanger 3 personnes', r.ok, true);

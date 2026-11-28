@@ -35,7 +35,7 @@ const depart = g.monde.classeur.versJSON();
 const codes = g.monde.classeur.getSheetByName('Participants').valeurs.slice(1);
 
 const serveur = ['Tirage.gs', 'Code.gs', 'Admin.gs'].map(lire).join('\n');
-const API = ['entrer', 'vu', 'changer', 'adminEtat', 'adminRemelanger', 'adminToutReinitialiser'];
+const API = ['entrer', 'vu', 'changer', 'adminEtat', 'adminRemelanger', 'adminRendreChangement', 'adminToutReinitialiser'];
 
 const google = `<script>
 ${lire('tools/faux-classeur.js')}
