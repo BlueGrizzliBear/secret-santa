@@ -325,20 +325,58 @@
       c.style.width = W + 'px'; c.style.height = H + 'px';
       c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
     });
-    var n = Math.max(30, Math.min(110, Math.round(W * H / 12000)));
+    var n = Math.max(36, Math.min(80, Math.round(W * H / 12000)));
     flocons = [];
     for (var i = 0; i < n; i++) {
-      flocons.push({ x: Math.random() * W, y: Math.random() * H, r: 0.7 + Math.random() * 2.1,
-                     v: 0.25 + Math.random() * 0.8, p: Math.random() * 6.28, a: 0.25 + Math.random() * 0.55 });
+      // z : la profondeur. Les flocons proches sont plus grands, plus nets et tombent plus vite.
+      var z = Math.random();
+      flocons.push({ x: Math.random() * W, y: Math.random() * H, r: 3 + z * 6.5, v: 0.25 + z * 0.8,
+                     p: Math.random() * 6.28, a: 0.35 + z * 0.5, m: hasard(MOTIFS_FLOCON.length),
+                     rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.012 });
     }
     if (reduit) dessinerFlocons();
   }
 
+  // Trois cristaux à six branches, dessinés une fois en grand puis réduits à la volée : nets à toutes les
+  // tailles et sur les écrans haute densité. Chaque motif trace une branche, tournée six fois.
+  var MOTIFS_FLOCON = [
+    function (x, R) {   // une fougère : trois paires de rameaux
+      x.lineWidth = R * 0.085; trait(x, 0, 0, 0, -R);
+      [[0.36, 0.3], [0.6, 0.24], [0.82, 0.14]].forEach(function (b) {
+        var d = b[0] * R, l = b[1] * R;
+        trait(x, 0, -d, -l * 0.87, -d - l * 0.5); trait(x, 0, -d, l * 0.87, -d - l * 0.5);
+      });
+    },
+    function (x, R) {   // une étoile : un chevron près de la pointe, un hexagone au cœur
+      x.lineWidth = R * 0.1; trait(x, 0, 0, 0, -R);
+      trait(x, 0, -0.62 * R, -0.2 * R, -0.85 * R); trait(x, 0, -0.62 * R, 0.2 * R, -0.85 * R);
+      trait(x, 0, -0.3 * R, 0.26 * R, -0.15 * R);
+    },
+    function (x, R) {   // des branches à perle, un rameau court
+      x.lineWidth = R * 0.08; trait(x, 0, 0, 0, -0.82 * R);
+      trait(x, 0, -0.48 * R, -0.22 * R, -0.62 * R); trait(x, 0, -0.48 * R, 0.22 * R, -0.62 * R);
+      x.beginPath(); x.arc(0, -0.88 * R, 0.09 * R, 0, 6.283); x.fill();
+    }
+  ];
+  function trait(x, x0, y0, x1, y1) { x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y1); x.stroke(); }
+  var IMAGES_FLOCON = MOTIFS_FLOCON.map(function (motif) {
+    var T = 96, c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = c.height = T;
+    x.translate(T / 2, T / 2);
+    x.strokeStyle = x.fillStyle = '#fbf8f2'; x.lineCap = x.lineJoin = 'round';
+    x.shadowColor = 'rgba(255, 255, 255, .6)'; x.shadowBlur = T * 0.04;
+    for (var k = 0; k < 6; k++) { x.save(); x.rotate(k * Math.PI / 3); motif(x, T * 0.42); x.restore(); }
+    return c;
+  });
+
   function dessinerFlocons() {
     cf.clearRect(0, 0, W, H);
-    cf.fillStyle = '#f6f1e7';
+    cf.imageSmoothingQuality = 'high';
     flocons.forEach(function (f) {
-      cf.globalAlpha = f.a; cf.beginPath(); cf.arc(f.x, f.y, f.r, 0, 6.283); cf.fill();
+      cf.globalAlpha = f.a;
+      cf.save(); cf.translate(f.x, f.y); cf.rotate(f.rot);
+      cf.drawImage(IMAGES_FLOCON[f.m], -f.r, -f.r, 2 * f.r, 2 * f.r);
+      cf.restore();
     });
     cf.globalAlpha = 1;
   }
@@ -356,8 +394,8 @@
 
   function boucle(t) {
     flocons.forEach(function (f) {
-      f.y += f.v; f.x += Math.sin(t / 1600 + f.p) * 0.35;
-      if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+      f.y += f.v; f.x += Math.sin(t / 1600 + f.p) * 0.35; f.rot += f.vr;
+      if (f.y > H + f.r) { f.y = -f.r; f.x = Math.random() * W; }
     });
     dessinerFlocons();
 
