@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Secret Santa — Noël 2026</title>
+
+  <!-- ════════════════════════════════════════════════════════════════════
+       RAISON D'ÊTRE DE CETTE PAGE
+
+       1. L'APERÇU. Une web app Apps Script ne peut pas porter de balises
+          Open Graph (addMetaTag n'accepte que viewport et quelques autres).
+          Cette page porte donc l'aperçu à sa place, pour le lien partagé.
+
+       2. L'ADRESSE. On ne redirige pas : l'application est intégrée en
+          iframe, et chacun reste sur bluegrizzlibear.github.io/noel/ au lieu
+          d'une adresse script.google.com de 100 caractères. Côté Apps
+          Script, doGet() appelle setXFrameOptionsMode(ALLOWALL) pour ça.
+       ════════════════════════════════════════════════════════════════════ -->
+
+  <meta property="og:type"        content="website">
+  <meta property="og:site_name"   content="Noël 2026">
+  <meta property="og:title"       content="🎄 Secret Santa — Noël 2026">
+  <meta property="og:description" content="Chacun tire un nom en secret. Entre ton code et fais tourner la boule.">
+  <meta property="og:url"         content="https://bluegrizzlibear.github.io/noel/">
+  <meta property="og:image"       content="https://bluegrizzlibear.github.io/noel/og.png">
+  <meta property="og:image:width"  content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale"      content="fr_FR">
+
+  <meta name="twitter:card"        content="summary_large_image">
+  <meta name="twitter:title"       content="🎄 Secret Santa — Noël 2026">
+  <meta name="twitter:description" content="Chacun tire un nom en secret.">
+  <meta name="twitter:image"       content="https://bluegrizzlibear.github.io/noel/og.png">
+
+  <meta name="theme-color" content="#050d20">
+
+  <style>
+    html, body { height: 100%; margin: 0; background: #050d20; }
+    body { display: flex; flex-direction: column; }
+    iframe { flex: 1 1 auto; width: 100%; border: 0; display: block; }
+
+    /* Repli : visible seulement si l'iframe ne se charge pas. */
+    .repli {
+      position: fixed; inset: 0; z-index: -1;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 18px; padding: 24px; text-align: center;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #c9d4ea;
+    }
+    .repli a {
+      padding: 13px 24px; border-radius: 12px; font-weight: 700; color: #2a1d14; text-decoration: none;
+      background: linear-gradient(180deg, #fbe3a1, #f2c14e);
+    }
+    .repli a[hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <div class="repli">
+    <p id="repli-texte">Si l'application ne s'affiche pas ci-dessous&nbsp;:</p>
+    <a id="repli-lien" href="#">Ouvrir directement 🎄</a>
+  </div>
+
+  <iframe id="app" title="Secret Santa — Noël 2026" referrerpolicy="no-referrer"></iframe>
+
+  <script>
+    // L'adresse de l'application web : Apps Script ▸ Déployer ▸ Gérer les déploiements ▸ URL (elle finit par /exec).
+    // C'est le seul endroit où elle est écrite.
+    var APP = 'https://script.google.com/macros/s/A_REMPLACER/exec';
+
+    if (APP.indexOf('A_REMPLACER') !== -1) {
+      document.getElementById('repli-texte').textContent = 'Le Secret Santa ouvre bientôt. 🎄';
+      document.getElementById('repli-lien').hidden = true;
+      document.getElementById('app').remove();
+    } else {
+      document.getElementById('repli-lien').href = APP;
+      document.getElementById('app').src = APP;
+    }
+  </script>
+</body>
+</html>

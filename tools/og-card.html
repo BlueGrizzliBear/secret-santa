@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<!-- Source de docs/og.png (l'aperçu WhatsApp / réseaux sociaux).
+     Pour régénérer après modification :
+       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+         --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
+         --virtual-time-budget=6000 --window-size=1200,630 \
+         --screenshot=docs/og.png tools/og-card.html                                -->
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700&family=Fraunces:ital,opsz,wght@1,9..144,700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1200px;height:630px;overflow:hidden;font-family:Figtree,sans-serif;color:#fffaf2;
+ background:radial-gradient(900px 560px at 80% -10%,rgba(190,215,255,.26),transparent 60%),
+            radial-gradient(130% 40% at 50% 115%,rgba(225,236,255,.20),transparent 70%),
+            radial-gradient(circle,rgba(255,255,255,.10) 0 1.4px,transparent 2px) 0 0/46px 46px,
+            linear-gradient(180deg,#1a3766 0%,#0c1d3b 45%,#050d20 100%);
+ display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.rayures{position:absolute;left:0;right:0;top:0;height:16px;
+ background:repeating-linear-gradient(-45deg,#d8262f 0 18px,#fffaf2 18px 36px)}
+.kick{font-size:28px;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:#f2c14e;margin-bottom:20px}
+h1{font-family:Fraunces,Georgia,serif;font-style:italic;font-weight:700;font-size:150px;line-height:.95;
+ text-shadow:0 6px 0 rgba(0,8,30,.5)}
+p{margin-top:28px;font-size:34px;color:rgba(255,250,242,.8)}
+.pill{margin-top:40px;padding:14px 34px;border:1px solid rgba(242,193,78,.55);border-radius:999px;
+ background:rgba(14,85,52,.55);font-size:24px;font-weight:700;color:#fbe3a1}
+</style></head><body>
+<div class="rayures"></div>
+<div class="kick">Noël 2026</div>
+<h1>Secret Santa</h1>
+<p>Chacun tire un nom en secret.</p>
+<div class="pill">🎄 Personne ne sait qui gâte qui</div>
+</body></html>
