@@ -33,7 +33,9 @@ et écrit dans la feuille. Pas de serveur à tenir, pas de compte à créer.
   voit les codes et qui a ouvert la page, jamais les tirages : lui aussi a
   droit à la surprise.
 - **Le Super Admin** remélange une sélection d'au moins trois personnes
-  (personne ne retombe sur la même, ni sur soi), ou réinitialise tout.
+  (personne ne retombe sur la même, ni sur soi), ou réinitialise tout. Le
+  sucre d'orge, sur la ligne de quelqu'un qui a déjà changé, lui rend son
+  changement : il garde sa personne et peut changer une fois de plus.
 - **La boule** est dessinée en WebGL2. Sans WebGL2, la page passe à un
   paquet à ouvrir, puis au prénom en lettres d'or.
 

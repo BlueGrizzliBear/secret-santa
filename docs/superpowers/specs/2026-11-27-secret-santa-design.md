@@ -132,6 +132,9 @@ Opens from a link in the footer, with the password. Shows names, codes, and
 for each "a ouvert", "pas encore" or "en attente"; counts of people who have
 drawn and who are waiting. Never who gives to whom. Checkbox selection to
 reshuffle 3 or more, and "Tout réinitialiser" with a second click to confirm.
+A candy cane on the row of someone who has used their change gives it back:
+they keep their person and may change once more. Not for someone waiting
+for a swap, who would only fall back into the line (reshuffle them instead).
 
 Sheet menu "🎄 Noël": install the tabs, add participants (a comma-separated
 prompt), set the password, generate missing codes, show the list to send
