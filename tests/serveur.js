@@ -165,6 +165,12 @@ module.exports = function () {
       ordre.filter(() => g.alea() < 0.5).forEach(n => audit(g.changer({ code: g.code(n) })));
       audit(g.adminRemelanger({ motDePasse: MDP, noms: ordre.slice(0, 4) }));
       audit(g.adminEtat({ motDePasse: MDP }));
+      // Les refus aussi : leurs messages ne doivent pas plus citer une famille que les réponses.
+      ordre.forEach(n => audit(g.changer({ code: g.code(n) })));
+      ordre.forEach(n => audit(g.changer({ code: g.code(n) })));
+      audit(g.entrer({ code: '0000' }));
+      audit(g.adminRemelanger({ motDePasse: MDP, noms: ordre.slice(0, 2) }));
+      audit(g.adminEtat({ motDePasse: 'faux' }));
       ordre.forEach(n => audit(g.entrer({ code: g.code(n) })));
       const e = g.lire_().etat;
       defauts = defautDuTirage(e);

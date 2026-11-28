@@ -26,4 +26,20 @@ module.exports = function () {
   verifie('le jeton clasp ne part ni sur Apps Script ni sur GitHub',
           ['.clasprc.json', '.clasp.json'].every(f => clasp.includes(f) && git.includes(f)), true);
   verifie('l\'aperçu local (généré) n\'est pas versionné', git.includes('tools/apercu.html'), true);
+
+  // La famille ne doit jamais sortir vers le navigateur : on la lit à quatre endroits, et nulle part ailleurs.
+  // Une réponse ou un message qui la citerait passerait par une fonction hors de cette liste.
+  const PERMIS = ['nouvelEtat_', 'memeFamille_', 'lireParticipants_', 'lire_'];
+  const sansCommentaires = t => t.replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '))
+                                 .replace(/\/\/[^\n]*/g, c => ' '.repeat(c.length));
+  const ailleurs = [];
+  projet.filter(f => f !== 'appsscript.json').forEach(f => {
+    const code = sansCommentaires(lire(f));
+    for (const m of code.matchAll(/\.famille\b|\bfamille\s*:/g)) {
+      const avant = [...code.slice(0, m.index).matchAll(/function\s+(\w+)\s*\(/g)].pop();
+      const dans = avant ? avant[1] : '(hors fonction)';
+      if (!PERMIS.includes(dans)) ailleurs.push(f + ' : ' + dans);
+    }
+  });
+  verifie('la famille n\'est lue que par ' + PERMIS.join(', '), [...new Set(ailleurs)].join(', '), '');
 };
