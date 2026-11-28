@@ -163,28 +163,32 @@ module.exports = function () {
     verifie('changer sans avoir encore tiré : refusé', !!refus(() => g.changer_(e3, 'A')), true);
   }
 
-  section('Rendre son changement (Super Admin)');
+  section('Remettre un participant à zéro (Super Admin)');
   {
     const g = bacASable({ fichiers: ['Tirage.gs'] });
-    const e = etatAvec(g, ['A', 'B', 'C', 'D'], ['A>B']);
+    const e = etatAvec(g, ['A', 'B', 'C', 'D'], ['A>B', 'C>D']);
     g.changer_(e, 'A');
-    const personne = e.fiches.A.destinataire;
-    verifie('A a changé : plus de plan de changement', g.planChangement_(e, 'A'), null);
-    g.rendreChangement_(e, 'A');
-    verifie('le changement rendu, A peut de nouveau changer', e.fiches.A.aChange, false);
-    verifie('…et son plan revient', g.planChangement_(e, 'A'), 'chapeau');
-    verifie('…en gardant sa personne', e.fiches.A.destinataire, personne);
-    verifie('…sans révélation à rejouer', e.fiches.A.aDevoiler && e.fiches.A.pourquoi !== 'changement', false);
-    let avant = photo(e);
-    verifie('rendre à qui n\'a pas changé : refusé', !!refus(() => g.rendreChangement_(e, 'B')), true);
-    verifie('…sans rien changer', photo(e), avant);
-    verifie('rendre à un inconnu : refusé', !!refus(() => g.rendreChangement_(e, 'Zoé')), true);
-    // Qui attend un échange retomberait dans la file en changeant : le lui rendre ne le débloque pas.
+    const ancienne = e.fiches.A.destinataire;
+    g.remettreAZero_(e, 'A');
+    const f = e.fiches.A;
+    verifie('A n\'a plus de personne, plus de changement utilisé, rien à dévoiler',
+            [f.destinataire, f.aChange, f.attente, f.aDevoiler].join(), ',false,,false');
+    verifie('…son ancienne personne retourne dans le chapeau', g.chapeau_(e).includes(ancienne), true);
+    verifie('…les autres ne bougent pas', e.fiches.C.destinataire, 'D');
+    verifie('…l\'état reste cohérent', defautDuTirage(e), '');
+    g.tirer_(e, 'A');
+    verifie('A retire, comme un premier tirage', !!e.fiches.A.destinataire && e.fiches.A.pourquoi, 'premier');
+    verifie('…et peut de nouveau changer', g.planChangement_(e, 'A') !== null, true);
+
     const e2 = etatAvec(g, ['A', 'B', 'C', 'D'], ['A>B', 'B>C', 'C>D', 'D>A']);
     g.changer_(e2, 'A');
-    avant = photo(e2);
-    const msg = refus(() => g.rendreChangement_(e2, 'A'));
-    verifie('rendre à qui attend un échange : refusé, en disant quoi faire', /remélange/i.test(msg || ''), true);
+    g.remettreAZero_(e2, 'A');
+    verifie('qui attendait un échange sort de la file', e2.fiches.A.attente, null);
+    verifie('…et retire : le seul nom libre, B, son ancienne personne', refus(() => g.tirer_(e2, 'A')) === null && e2.fiches.A.destinataire, 'B');
+
+    const avant = photo(e2);
+    verifie('remettre à zéro qui n\'a rien tiré : refusé', !!refus(() => g.remettreAZero_(g.nouvelEtat_(['A', 'B', 'C']), 'A')), true);
+    verifie('remettre à zéro un inconnu : refusé', !!refus(() => g.remettreAZero_(e2, 'Zoé')), true);
     verifie('…sans rien changer', photo(e2), avant);
   }
 
@@ -371,7 +375,8 @@ module.exports = function () {
         const r = g.alea(), qui = auHasard(noms);
         if (r < 0.45) refus(() => g.tirer_(e, qui));
         else if (r < 0.8) refus(() => g.changer_(e, qui));
-        else if (r < 0.95) {
+        else if (r < 0.88) refus(() => g.remettreAZero_(e, qui));
+        else if (r < 0.97) {
           const groupe = noms.filter(() => g.alea() < 0.4);
           refus(() => g.remelanger_(e, groupe));
         } else g.toutReinitialiser_(e);

@@ -232,19 +232,24 @@ module.exports = function () {
               JSON.stringify(g.adminEtat({ motDePasse: MDP })), JSON.stringify(a));
     }
 
-    // Rendre son changement à quelqu'un : un bouton sur sa ligne, seulement s'il a changé et n'attend pas.
-    const peutRendre = () => g.adminEtat({ motDePasse: MDP }).participants.filter(p => p.peutRendre).map(p => p.nom).join();
-    verifie('personne n\'a encore changé : aucun changement à rendre', peutRendre(), '');
+    // Remettre quelqu'un à zéro : un sucre d'orge sur la ligne de qui a tiré.
+    const aRemettre = () => g.adminEtat({ motDePasse: MDP }).participants.filter(p => p.peutRemettre).map(p => p.nom).join();
+    verifie('le sucre d\'orge est sur la ligne des 6 qui ont tiré', aRemettre(), NOMS.slice(0, 6).join());
     verifie('Alice change', g.changer({ code: g.code('Alice') }).ok, true);
-    verifie('…le Super Admin peut lui rendre son changement, à elle seule', peutRendre(), 'Alice');
-    verifie('mauvais mot de passe : refusé', g.adminRendreChangement({ motDePasse: 'faux', nom: 'Alice' }).ok, false);
-    let photo = photoTirages(g);
-    verifie('rendre à qui n\'a pas changé : refusé', g.adminRendreChangement({ motDePasse: MDP, nom: 'Bruno' }).ok, false);
+    verifie('mauvais mot de passe : refusé', g.adminRemettreAZero({ motDePasse: 'faux', nom: 'Alice' }).ok, false);
+    const photo = photoTirages(g);
+    verifie('remettre à zéro qui n\'a pas tiré : refusé', g.adminRemettreAZero({ motDePasse: MDP, nom: 'Lucien' }).ok, false);
     verifie('…sans rien écrire', photoTirages(g), photo);
-    const rendu = g.adminRendreChangement({ motDePasse: MDP, nom: 'Alice' });
-    verifie('rendre son changement à Alice', rendu.ok && /Alice/.test(rendu.message), true);
-    verifie('…le panneau suit : plus rien à rendre', rendu.participants.filter(p => p.peutRendre).length, 0);
-    verifie('…et Alice peut de nouveau changer', g.entrer({ code: g.code('Alice') }).aChange, false);
+    const zero = g.adminRemettreAZero({ motDePasse: MDP, nom: 'Alice' });
+    verifie('remettre Alice à zéro', zero.ok && /Alice/.test(zero.message), true);
+    verifie('…son tirage est effacé de la feuille', 'Alice' in tirages(g), false);
+    const ligneAlice = r => r.participants.find(p => p.nom === 'Alice');
+    verifie('…sa première visite aussi : le panneau dit « pas encore »', ligneAlice(zero).statut, 'jamais');
+    verifie('…et plus de sucre d\'orge sur sa ligne', ligneAlice(zero).peutRemettre, false);
+    const revient = g.entrer({ code: g.code('Alice') });
+    verifie('Alice revient : elle retire, comme un premier tirage', !!revient.personne && revient.aDevoiler && revient.pourquoi, 'premier');
+    verifie('…et peut de nouveau changer', revient.aChange, false);
+    verifie('…sa visite est notée de nouveau', ligneAlice(g.adminEtat({ motDePasse: MDP })).statut, 'ouvert');
 
     verifie('remélanger 2 personnes : refusé', g.adminRemelanger({ motDePasse: MDP, noms: ['Alice', 'Bruno'] }).ok, false);
     const avant = tirages(g);

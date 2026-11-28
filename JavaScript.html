@@ -223,8 +223,8 @@
       var st = STATUTS[x.statut], n = echap(x.nom);
       return '<li><label><input type="checkbox" value="' + n + '"><span>' + n + '</span>' +
              '<span class="code">' + echap(x.code || '—') + '</span><span class="' + st[0] + '">' + st[1] + '</span></label>' +
-             (x.peutRendre ? '<button class="rendre" type="button" data-action="rendre" data-nom="' + n + '" title="Rendre son changement à ' + n +
-                             '" aria-label="Rendre son changement à ' + n + '">' + SUCRE_DORGE + '</button>' : '<span></span>') + '</li>';
+             (x.peutRemettre ? '<button class="remettre" type="button" data-action="remettre" data-nom="' + n + '" title="Remettre ' + n +
+                               ' à zéro" aria-label="Remettre ' + n + ' à zéro">' + SUCRE_DORGE + '</button>' : '<span></span>') + '</li>';
     }).join('');
     ouvrirFenetre('Super Admin',
       (r.alerte ? '<p class="alerte" role="alert">' + echap(r.alerte) + '</p>' : '') +
@@ -238,7 +238,7 @@
         '<ul class="admin-liste" id="admin-liste">' + lignes + '</ul>' +
         '<button class="bouton principal" id="admin-groupe" disabled>Remélanger la sélection</button>' +
         '<p class="raison">Leurs personnes sont redistribuées entre elles : personne ne retombe sur la même, ni sur soi. Les autres ne bougent pas. Chacune peut de nouveau changer une fois, et découvre son nom à sa prochaine visite.</p>' +
-        '<p class="raison">' + SUCRE_DORGE + ' Sur la ligne de quelqu’un qui a déjà changé : lui rendre son changement. Il garde sa personne et peut changer une fois de plus.</p>' +
+        '<p class="raison">' + SUCRE_DORGE + ' Sur la ligne de quelqu’un qui a tiré : le remettre à zéro (deux clics). Son tirage et son changement sont effacés, et un nouveau tirage l’attend à sa prochaine visite.</p>' +
       '</div>' +
       '<div class="bloc">' +
         '<button class="bouton danger" id="admin-tout">Tout réinitialiser</button>' +
@@ -256,13 +256,20 @@
       $('admin-groupe').textContent = n < r.groupeMin ? 'Remélanger la sélection' : 'Remélanger ces ' + n + ' personnes';
     });
     $('admin-liste').addEventListener('click', function (ev) {
-      var b = ev.target.closest('[data-action="rendre"]');
+      var b = ev.target.closest('[data-action="remettre"]'), nom = b && b.dataset.nom;
       if (!b) return;
+      // Effacer le tirage de quelqu'un ne se défait pas : un premier clic arme, le second confirme.
+      if (!b.classList.contains('arme')) {
+        b.classList.add('arme');
+        toast('Clique encore sur le sucre d’orge pour remettre ' + nom + ' à zéro.');
+        setTimeout(function () { b.classList.remove('arme'); }, 4000);
+        return;
+      }
       b.disabled = true;
-      appel('adminRendreChangement', { motDePasse: mdpAdmin, nom: b.dataset.nom }, function (rep) {
+      appel('adminRemettreAZero', { motDePasse: mdpAdmin, nom: nom }, function (rep) {
         toast(rep.message);
         afficherAdmin(rep);
-        if (S && S.nom === b.dataset.nom) rafraichir(true);
+        if (S && S.nom === nom) rafraichir(true);
       }, function (m) { b.disabled = false; toast(m); });
     });
     $('admin-groupe').addEventListener('click', function () {

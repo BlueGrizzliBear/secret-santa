@@ -179,14 +179,15 @@ function adminRemelanger(req) {
   });
 }
 
-/** Rend à quelqu'un son unique changement (voir rendreChangement_). */
-function adminRendreChangement(req) {
+/** Remet quelqu'un à zéro (voir remettreAZero_), première visite comprise : le panneau redit « pas encore ». */
+function adminRemettreAZero(req) {
   return commeAdmin_(req, () => {
-    const { etat } = lirePourAdmin_();
+    const { etat, participants } = lirePourAdmin_();
     const nom = String((req && req.nom) || '');
-    rendreChangement_(etat, nom);
+    remettreAZero_(etat, nom);
     ecrireTirages_(etat);
-    return Object.assign(panneau_(), { message: nom + ' peut de nouveau changer une fois.' });
+    onglet_(ONGLET_PARTICIPANTS).getRange(participants.find(p => p.nom === nom).ligne, COL_VISITE).setValue('');
+    return Object.assign(panneau_(), { message: nom + ' repart de zéro : nouveau tirage à sa prochaine visite.' });
   });
 }
 
@@ -222,8 +223,8 @@ function panneau_() {
       nom: p.nom,
       code: p.code,
       statut: fiche(p.nom) && fiche(p.nom).attente !== null ? 'attente' : p.venu ? 'ouvert' : 'jamais',
-      // A changé et n'attend pas : le Super Admin peut lui rendre son changement (le sucre d'orge sur sa ligne).
-      peutRendre: !!(fiche(p.nom) && fiche(p.nom).aChange && fiche(p.nom).attente === null)
+      // A tiré : le Super Admin peut le remettre à zéro (le sucre d'orge sur sa ligne).
+      peutRemettre: !!(fiche(p.nom) && fiche(p.nom).destinataire)
     })),
     total: participants.length,
     tires: etat ? etat.noms.filter(n => etat.fiches[n].destinataire).length : 0,

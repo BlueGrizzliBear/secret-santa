@@ -6,7 +6,7 @@
  * le menu du classeur et le Super Admin dans Admin.gs.
  *
  * Données : deux onglets du classeur qui contient ce script.
- *   Participants  Nom · Code · Première visite          (l'organisateur le remplit)
+ *   Participants  Nom · Code · Première visite · Famille (l'organisateur le remplit)
  *   Tirages       Offrant · Destinataire · …            (écrit par l'app, caché)
  *
  * Toute lecture-écriture se fait sous verrou, sur une lecture fraîche : deux
@@ -16,6 +16,7 @@
 const ONGLET_PARTICIPANTS = 'Participants';
 const ONGLET_TIRAGES = 'Tirages';
 const COLONNES_PARTICIPANTS = ['Nom', 'Code', 'Première visite', 'Famille'];   // Famille : en dernier, tapée à la main
+const COL_VISITE = COLONNES_PARTICIPANTS.indexOf('Première visite') + 1;
 const COLONNES_TIRAGES = ['Offrant', 'Destinataire', 'A changé', 'En attente depuis', 'Pourquoi', 'À dévoiler', 'Modifié le'];
 const ATTENTE_VERROU_MS = 30000;
 
@@ -52,7 +53,7 @@ function entrer(req) {
       tirer_(etat, moi.nom);
       ecrireTirages_(etat);
     }
-    if (!moi.venu) onglet_(ONGLET_PARTICIPANTS).getRange(moi.ligne, 3).setValue(new Date());
+    if (!moi.venu) onglet_(ONGLET_PARTICIPANTS).getRange(moi.ligne, COL_VISITE).setValue(new Date());
     return vue_(etat, moi.nom);
   });
 }

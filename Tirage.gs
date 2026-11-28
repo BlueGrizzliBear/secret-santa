@@ -253,15 +253,15 @@ function remelanger_(etat, groupe) {
 }
 
 /**
- * Super Admin : rend à quelqu'un son unique changement. Il garde sa personne.
- * Pas à qui attend un échange : en changeant, il retomberait dans la file.
+ * Super Admin : efface le tirage et le changement de quelqu'un, comme s'il n'était jamais venu.
+ * Son ancienne personne retourne dans le chapeau, il retire à sa prochaine visite, et les autres
+ * ne bougent pas. (Si tous les autres ont déjà tiré, le chapeau ne contient que son ancienne
+ * personne : il la retire. Pour lui en donner une autre, il faut un remélange.)
  */
-function rendreChangement_(etat, qui) {
+function remettreAZero_(etat, qui) {
   const f = fiche_(etat, qui);
-  if (f.attente !== null) refuser_('« ' + qui + ' » attend un échange : lui rendre son changement ne le débloquerait pas. ' +
-                                   'Remélange-le plutôt avec deux autres personnes.');
-  if (!f.aChange) refuser_('« ' + qui + ' » n\'a pas encore utilisé son changement.');
-  f.aChange = false;
+  if (!f.destinataire) refuser_('« ' + qui + ' » n\'a encore rien tiré : rien à remettre à zéro.');
+  Object.assign(f, { destinataire: '', aChange: false, attente: null, pourquoi: '', aDevoiler: false, modifie: null, venu: false });
 }
 
 /** Efface tous les tirages et les changements. Les visites restent. */
