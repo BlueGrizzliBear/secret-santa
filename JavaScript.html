@@ -83,7 +83,7 @@
         '<div class="scene">' + ETINCELLE + ETINCELLE + ETINCELLE + '<p class="nom-prenom">' + nom + '</p></div>';
     },
     boule: function (ligne, nom) {   // le prénom est peint sur le globe (monterGlobe) ; le texte sert aux lecteurs d'écran
-      return (ligne ? '<p class="nom-ligne">' + ligne + '…</p>' : '') + '<div class="boule-noel"><p class="nom-prenom vh">' + nom + '</p></div>';
+      return '<p class="nom-ligne">' + (ligne ? ligne + '…' : '') + '</p>' + '<div class="boule-noel"><p class="nom-prenom vh">' + nom + '</p></div>';
     }
   };
 
@@ -94,7 +94,8 @@
     var style = STYLE_NOM === 'boule' && !Boule.disponible() ? 'or' : STYLE_NOM;
     if (S.aDevoiler && style === 'boule') {
       var ligne = LIGNES_NOM[S.pourquoi];
-      zone.innerHTML = '<div class="nom-affiche style-boule">' + (ligne ? '<p class="nom-ligne">' + ligne + '…</p>' : '') +
+      // La place de la ligne est toujours gardée, même vide : la boule ne descend pas quand une ligne apparaît.
+      zone.innerHTML = '<div class="nom-affiche style-boule"><p class="nom-ligne">' + (ligne ? ligne + '…' : '') + '</p>' +
         '<button class="boule-noel" type="button" id="boule" aria-label="Faire tourner la boule pour révéler ton secret santa">' +
         '<span class="boule-invite">Cliquer pour révéler</span></button></div>';
       Boule.monter($('boule'), null);
@@ -181,13 +182,30 @@
     ]);
   }
 
+  // La boule tourne pendant que le serveur répond, puis s'arrête prête pour la révélation, ou revient au
+  // prénom si on part en file d'attente. La page ne change qu'une fois la boule arrêtée : rien ne saute.
+  var patiente = false;
   function changer() {
+    if (patiente) return;   // un seul changement à la fois : un second ferait tourner une boule qui ne s'arrêterait plus
     var avant = S.personne;
-    appel('changer', { code: code }, function (r) {
-      recevoir(r);
+    var tour = STYLE_NOM === 'boule' && Boule.disponible() && !reduit && document.querySelector('.style-boule .boule-noel') ? Boule.patienter() : null;
+    patiente = !!tour;
+    if ($('b-changer')) $('b-changer').disabled = true;
+    var montrer = function (r) {
+      patiente = false;
       render();
       if (r.resultat === 'attente') toast('Tu es dans la file d’attente. ' + avant + ' reste ta personne pour l’instant.');
-      else versPaquet();
+      else if (!tour) versPaquet();   // avec la boule, on la regarde déjà : pas de défilement
+    };
+    appel('changer', { code: code }, function (r) {
+      recevoir(r);
+      if (!tour) montrer(r);
+      else if (r.resultat === 'attente') tour.revenir(function () { montrer(r); });
+      else tour.arreter(function () { montrer(r); });
+    }, function (m) {
+      if (tour) tour.revenir(function () { patiente = false; renderActions(); });
+      else renderActions();
+      toast(m);
     });
   }
 
@@ -517,7 +535,7 @@
 
   // Une révélation ou une fenêtre en cours : on ne redessine pas la page sous les doigts.
   function occupe() {
-    return !$('voile').hidden || !!document.querySelector('#boule[data-tourne], #cadeau.secoue, #cadeau.ouvert');
+    return patiente || !$('voile').hidden || !!document.querySelector('#boule[data-tourne], #cadeau.secoue, #cadeau.ouvert');
   }
 
   // Relit son état (quelqu'un a pu échanger avec nous entre-temps). Ne redessine que si quelque chose a changé.

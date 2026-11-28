@@ -137,6 +137,7 @@
     text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
     padding-block: 13px; margin-block: -13px;   /* zone de toucher d'au moins 44 px sans changer la ligne */
   }
+  .lien:disabled { opacity: .5; cursor: default; }   /* pendant que la boule tourne */
 
   /* ── Bonjour ─────────────────────────────────────────── */
   .bonjour { margin: 0; text-align: center; color: var(--givre); }
@@ -206,6 +207,7 @@
   .nom-affiche { width: 100%; display: grid; justify-items: center; text-align: center; gap: 10px; }
   .nom-prenom { margin: 0; font: italic 700 clamp(44px, 14vw, 72px)/1.08 var(--display); }
   .nom-ligne { margin: 0; font: 600 12px/1.2 var(--texte); letter-spacing: .2em; text-transform: uppercase; color: var(--or-pale); }
+  .style-boule .nom-ligne { min-height: 1.2em; }   /* sa place reste gardée, vide ou non : la boule ne bouge pas */
   .attente {
     margin: 4px 0 0; max-width: 34ch; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4;
     color: var(--givre); background: rgba(255, 250, 242, .06); border: 1px solid var(--trait);
@@ -248,8 +250,9 @@
     font: 800 14px/1.3 var(--texte); letter-spacing: .14em; text-transform: uppercase; text-align: center;
     color: #fff;   /* du blanc franc, détouré de sombre : lisible sur le rouge comme sur les dorures */
     text-shadow: 0 1px 1px rgba(40, 0, 6, .95), 0 0 6px rgba(40, 0, 6, .9), 0 0 16px rgba(40, 0, 6, .7);
-    animation: invite 2.2s ease-in-out infinite;
+    animation: invite-apparait .6s ease-out both, invite 2.2s .6s ease-in-out infinite;
   }
+  @keyframes invite-apparait { from { opacity: 0; } }
   @keyframes invite { 50% { opacity: .8; } }   /* un battement léger : à .55, le texte devenait illisible une seconde sur deux */
 
   .entree { animation: entree .6s .3s cubic-bezier(.2, .9, .3, 1) both; }
