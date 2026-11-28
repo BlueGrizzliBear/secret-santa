@@ -246,6 +246,7 @@ module.exports = function () {
     verifie('…le panneau suit : plus rien à rendre', rendu.participants.filter(p => p.peutRendre).length, 0);
     verifie('…et Alice peut de nouveau changer', g.entrer({ code: g.code('Alice') }).aChange, false);
 
+    verifie('remélanger 2 personnes : refusé', g.adminRemelanger({ motDePasse: MDP, noms: ['Alice', 'Bruno'] }).ok, false);
     const avant = tirages(g);
     const r = g.adminRemelanger({ motDePasse: MDP, noms: ['Alice', 'Bruno', 'Camille'] });
     verifie('remélanger 3 personnes', r.ok, true);
