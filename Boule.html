@@ -585,11 +585,15 @@ void main() {
   // Les deux s'arrêtent sur un emplacement : le décor se répète tous les 72°, l'image du repos est la même.
   function patienter() {
     var g = globe(), e = g.etat, jeton = ++g.jeton;
-    var zoom0 = e.zoom, nom0 = e.cibleA, debut = performance.now(), avant = debut, vitesse = 0, demande = null, frein = null;
+    var zoom0 = e.zoom, nom0 = e.cibleA, debut = performance.now(), avant = debut, vitesse = 0, mode = null, rappel = null, frein = null;
     e.autres = 0;
+    // Le rappel part une fois, même si la page a remonté le globe entre-temps (elle s'est redessinée) : sans lui,
+    // la page attendrait pour toujours une boule qui ne tourne plus.
+    function rendre() { var f = rappel; rappel = null; if (f) f(); }
+    function vivante() { if (jeton === g.jeton) return true; rendre(); return false; }
 
     function image(t) {
-      if (jeton !== g.jeton) return;
+      if (!vivante()) return;
       var phiAvant = e.phi, arrive = false;
       if (frein) {   // freinage cubique : il part à la vitesse de croisière et finit pile sur l'emplacement
         var u = Math.min(1, Math.max(0, (t - frein.t0) / frein.duree));
@@ -601,7 +605,7 @@ void main() {
         e.phi += vitesse * Math.max(0, Math.min(50, t - avant));
         e.cibleA = nom0 * Math.max(0, 1 - 1.6 * a);
         e.zoom = 1 + (zoom0 - 1) * (1 - lisse);
-        if (demande && a === 1) {
+        if (mode && a === 1) {
           var fin = Math.ceil((e.phi + vitesse * FREIN_ATTENTE / 3) / PAS) * PAS;
           frein = { t0: t, phi0: e.phi, fin: fin, duree: 3 * (fin - e.phi) / vitesse };
         }
@@ -617,18 +621,22 @@ void main() {
       var k = mod(Math.round(frein.fin / PAS), EMPLACEMENTS);
       e.flou = 0; e.phi = k * PAS; e.cible = -k; e.cibleA = 0; e.zoom = 1;   // même orientation, ramenée au premier tour
       g.dessiner();
-      if (demande.mode === 'arreter') { demande.fini(); return; }
+      if (mode === 'arreter') { rendre(); return; }
       var t0 = performance.now();
       (function retour(t) {   // le prénom revient sur l'emplacement de face, et grandit comme à la révélation
-        if (jeton !== g.jeton) return;
+        if (!vivante()) return;
         var a = Math.min(1, Math.max(0, (t - t0) / RETOUR_NOM));
         e.cibleA = nom0 * a * a * (3 - 2 * a); e.zoom = 1 + (zoom0 - 1) * rebond(a);
         g.dessiner();
-        if (a < 1) requestAnimationFrame(retour); else demande.fini();
+        if (a < 1) requestAnimationFrame(retour); else rendre();
       })(t0);
     }
 
-    var demander = function (mode) { return function (fini) { if (!demande) demande = { mode: mode, fini: fini || function () {} }; }; };
+    var demander = function (m) { return function (fini) {
+      if (mode) return;
+      mode = m; rappel = fini || function () {};
+      if (jeton !== g.jeton) rendre();   // déjà remontée : plus rien ne tourne, on rend la main tout de suite
+    }; };
     if (reduit) return { arreter: function (fini) { fini(); }, revenir: function (fini) { fini(); } };
     requestAnimationFrame(image);
     return { arreter: demander('arreter'), revenir: demander('revenir') };

@@ -542,6 +542,7 @@
   function rafraichir(force) {
     if (!code || (!force && occupe())) return;
     appel('entrer', { code: code }, function (r) {
+      if (!force && occupe()) return;   // la page s'est occupée entre-temps (une boule tourne) : rien à redessiner dessous
       var cle = function (x) { return [x.personne, x.aDevoiler, x.pourquoi, x.aChange, x.attente, x.siChange].join('|'); };
       if (!force && S && cle(S) === cle(r)) return;
       recevoir(r);
