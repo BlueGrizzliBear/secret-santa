@@ -19,6 +19,11 @@ et écrit dans la feuille. Pas de serveur à tenir, pas de compte à créer.
 - **On tire à sa première visite**, dans le chapeau, jamais son propre nom.
   Chaque tirage vérifie que les suivants auront toujours une solution : le
   dernier à passer ne se retrouve jamais seul face à son propre nom.
+- **Entre familles, autant que possible.** Chaque tirage garde le moins
+  possible de cadeaux dans une même famille : on finit aussi bien que si tout
+  le monde avait tiré d'un coup. Quand c'est inévitable, un cadeau en famille
+  passe quand même : personne n'est bloqué. La famille ne s'affiche nulle
+  part, ni sur la page ni dans le Super Admin.
 - **Un seul changement chacun.** L'ancienne personne retourne dans le
   chapeau et on en tire une autre. Si tout le monde a déjà tiré, on échange
   avec quelqu'un qui attend aussi ; sinon on entre dans la file d'attente,
@@ -75,6 +80,10 @@ node tests/run-tests.js
      propre script.
    - **2. Ajouter des participants** : les prénoms séparés par des virgules.
      Chacun reçoit un code à 4 chiffres.
+   - **Les familles** : dans l'onglet Participants, taper la famille de
+     chacun dans la colonne **Famille**. Le même mot pour une même famille ;
+     majuscules et accents ne comptent pas ; vide, on n'est de la famille de
+     personne.
    - **3. Définir le mot de passe Super Admin** : 8 caractères minimum. Il
      vit dans les propriétés du script, jamais dans le code.
 4. **L'application web.** Dans Apps Script : **Déployer ▸ Nouveau
@@ -101,6 +110,9 @@ node tests/run-tests.js
   classeur ; l'aperçu et les tests utilisent des prénoms inventés.
 - **Quelqu'un ajouté après que tout le monde a tiré** reste seul face à son
   propre nom : le remélanger avec deux autres depuis le Super Admin.
+- **Remplir les familles après des tirages** ne change pas ceux déjà faits :
+  « Tout réinitialiser » depuis le Super Admin, et chacun retire à sa
+  prochaine visite.
 - **Renommer ou retirer quelqu'un après le tirage** bloque la page : le
   Super Admin dit quoi réparer, et « Tout réinitialiser » repart de zéro.
 
