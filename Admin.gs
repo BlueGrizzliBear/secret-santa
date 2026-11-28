@@ -38,7 +38,7 @@ function installer() {
         ? seule.setName(ONGLET_PARTICIPANTS)
         : ss.insertSheet(ONGLET_PARTICIPANTS);
   }
-  entete_(p, COLONNES_PARTICIPANTS, [180, 80, 150]);
+  entete_(p, COLONNES_PARTICIPANTS, [180, 80, 150, 140]);
   p.getRange(2, 2, 200, 1).setNumberFormat('@');   // les codes restent du texte
 
   const t = ss.getSheetByName(ONGLET_TIRAGES) || ss.insertSheet(ONGLET_TIRAGES);

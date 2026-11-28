@@ -69,7 +69,9 @@ Anti-goals:
 
 ## 6. The sheet
 
-**Participants** (the organiser fills it from the menu): `Nom | Code | Première visite`.
+**Participants** (the organiser fills it from the menu): `Nom | Code | Première visite | Famille`.
+`Famille` is typed by hand; it steers the draw towards gifts between families
+and is never shown (see `2026-11-28-familles-design.md`).
 Codes are unique, 4 digits, never starting with 0 (Sheets would drop it), and
 stored as text.
 

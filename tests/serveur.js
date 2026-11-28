@@ -63,6 +63,22 @@ function fuite(g, r) {
   return nomme ? 'la réponse à ' + r.nom + ' nomme ' + nomme : '';
 }
 
+/** Comme Sheets ne le fait pas : sans casse ni accents. Écrit ici, sans rien emprunter au code testé. */
+const sansAccents = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Écrit les familles dans la colonne D de Participants : { nom: famille }. */
+function ecrireFamilles(g, familles) {
+  onglet(g, 'Participants').valeurs.slice(1).forEach(r => { if (r[0] in familles) r[3] = familles[r[0]]; });
+}
+/** Une réponse, participant ou Super Admin, qui laisse passer une famille. Renvoie la famille, ou ''. */
+function familleSortie(r, familles) {
+  const texte = sansAccents(JSON.stringify(r));
+  return Object.values(familles).map(sansAccents).find(f => texte.includes(f)) || '';
+}
+const enFamille = (g, familles) => {
+  const t = tirages(g), f = n => sansAccents(familles[n] || '');
+  return Object.keys(t).filter(n => f(n) && f(n) === f(t[n])).length;
+};
+
 module.exports = function () {
 
   section('Le menu du classeur');
@@ -84,6 +100,13 @@ module.exports = function () {
     const apres = onglet(g, 'Participants').valeurs.slice(1).map(r => r[0]);
     verifie('réimporter n\'ajoute que les nouveaux (« alice » est déjà là)', apres.length, 14);
     verifie('…et ne touche pas aux codes existants', onglet(g, 'Participants').valeurs.slice(1, 13).map(r => String(r[1])).join(), codes.join());
+
+    const p2 = onglet(g, 'Participants').valeurs;
+    p2[0] = ['Nom', 'Code', 'Première visite'];   // un classeur installé avant la colonne Famille
+    const lignes = JSON.stringify(p2.slice(1));
+    g.installer();
+    verifie('réinstaller ajoute l\'en-tête Famille en D1', p2[0][3], 'Famille');
+    verifie('…sans toucher aux participants', JSON.stringify(p2.slice(1)), lignes);
 
     g.ui.prompt = fausseUi(['court']).prompt;
     g.definirMotDePasse();
@@ -126,21 +149,44 @@ module.exports = function () {
 
   section('Changer, et ce qui sort vers le navigateur');
   {
-    let fuites = '', defauts = '';
-    for (let graine = 1; graine <= 12 && !fuites && !defauts; graine++) {
+    let fuites = '', defauts = '', familles = '';
+    const FAMILLES = {};
+    NOMS.forEach((n, i) => { FAMILLES[n] = ['Famille-Rouge', 'Famille-Verte', 'Famille-Bleue'][i % 3]; });
+    for (let graine = 1; graine <= 12 && !fuites && !defauts && !familles; graine++) {
       const g = partie({ graine });
+      ecrireFamilles(g, FAMILLES);
       // Chaque réponse est confrontée à la feuille au moment où elle part.
-      const audit = r => { if ('nom' in r || !r.ok) fuites = fuites || fuite(g, r); };
+      const audit = r => {
+        if ('nom' in r || !r.ok) fuites = fuites || fuite(g, r);
+        familles = familles || familleSortie(r, FAMILLES);
+      };
       const ordre = NOMS.slice().sort(() => g.alea() - 0.5);
       ordre.forEach(n => audit(g.entrer({ code: g.code(n) })));
       ordre.filter(() => g.alea() < 0.5).forEach(n => audit(g.changer({ code: g.code(n) })));
       audit(g.adminRemelanger({ motDePasse: MDP, noms: ordre.slice(0, 4) }));
+      audit(g.adminEtat({ motDePasse: MDP }));
       ordre.forEach(n => audit(g.entrer({ code: g.code(n) })));
       const e = g.lire_().etat;
       defauts = defautDuTirage(e);
     }
     verifie('12 parties complètes : aucune réponse ne nomme ce qu\'elle ne devrait pas', fuites, '');
+    verifie('…aucune, Super Admin compris, ne laisse passer une famille', familles, '');
     verifie('…et la feuille reste cohérente', defauts, '');
+  }
+  {
+    // Chaque famille tapée de trois façons : la casse et les accents ne comptent pas.
+    // (Comparées telles quelles, ce seraient six familles d'une personne, et rien n'empêcherait Alice ▸ Bruno.)
+    const SIX = NOMS.slice(0, 6), FAMILLES = {
+      Alice: 'Famille-Rouge', Bruno: 'famille-rouge', Camille: 'FAMILLE-ROUGÉ',
+      Dimitri: 'Famille-Verte', Élodie: 'famille-verte', Farid: 'FAMILLE-VÉRTE' };
+    let total = 0;
+    for (let graine = 1; graine <= 20; graine++) {
+      const g = partie({ graine, noms: SIX });
+      ecrireFamilles(g, FAMILLES);
+      SIX.slice().sort(() => g.alea() - 0.5).forEach(n => g.entrer({ code: g.code(n) }));
+      total += enFamille(g, FAMILLES) + (Object.keys(tirages(g)).length === 6 ? 0 : 100);
+    }
+    verifie('deux familles de trois, lues dans la colonne Famille : 20 parties, aucun cadeau en famille', total, 0);
   }
   {
     const g = partie({ noms: ['Alice', 'Bruno', 'Camille', 'Dimitri'] });

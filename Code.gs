@@ -15,7 +15,7 @@
 
 const ONGLET_PARTICIPANTS = 'Participants';
 const ONGLET_TIRAGES = 'Tirages';
-const COLONNES_PARTICIPANTS = ['Nom', 'Code', 'Première visite'];
+const COLONNES_PARTICIPANTS = ['Nom', 'Code', 'Première visite', 'Famille'];   // Famille : en dernier, tapée à la main
 const COLONNES_TIRAGES = ['Offrant', 'Destinataire', 'A changé', 'En attente depuis', 'Pourquoi', 'À dévoiler', 'Modifié le'];
 const ATTENTE_VERROU_MS = 30000;
 
@@ -179,7 +179,7 @@ const date_ = ms => (ms === null || ms === undefined ? '' : new Date(ms));
 /** Les participants : { ligne, nom, code, venu }, dans l'ordre de la feuille. */
 function lireParticipants_() {
   return lignes_(onglet_(ONGLET_PARTICIPANTS), COLONNES_PARTICIPANTS.length)
-      .map((r, i) => ({ ligne: i + 2, nom: texte_(r[0]), code: texte_(r[1]), venu: texte_(r[2]) !== '' }))
+      .map((r, i) => ({ ligne: i + 2, nom: texte_(r[0]), code: texte_(r[1]), venu: texte_(r[2]) !== '', famille: texte_(r[3]) }))
       .filter(p => p.nom);
 }
 
@@ -187,7 +187,8 @@ function lireParticipants_() {
 function lire_() {
   const participants = lireParticipants_();
   const etat = nouvelEtat_(participants.map(p => p.nom));
-  participants.forEach(p => { etat.fiches[p.nom].venu = p.venu; });
+  // La famille oriente le tirage ; elle ne sort jamais vers le navigateur (vue_, panneau_).
+  participants.forEach(p => { etat.fiches[p.nom].venu = p.venu; etat.fiches[p.nom].famille = cle_(p.famille); });
   lignes_(onglet_(ONGLET_TIRAGES), COLONNES_TIRAGES.length).forEach(r => {
     const qui = texte_(r[0]);
     if (!qui) return;
