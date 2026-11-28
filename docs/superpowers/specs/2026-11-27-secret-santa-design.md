@@ -1,380 +1,179 @@
 # Secret Santa — Noël 2026 · Design
 
-*2026-11-27 · awaiting the organiser's approval*
+*2026-11-27, revised 2026-11-28 to match the approved mockup and what was built*
 
 ## 1. What it is, and why
 
 A Secret Santa for twelve friends, the same circle that used the Halloween
 villain app (`perso/halloween`). Each person opens a link, types their 4-digit
-code, and finds out who they're giving a present to. The draw is one-way: A
-gives to B, and B gives to whoever the draw says — maybe A, maybe not.
+code, spins a Christmas bauble and finds out who they're giving a present to.
+The draw is one-way: A gives to B, and B gives to whoever the draw says.
 
-The twist is one **sucre d'orge** 🍬 each: a single chance to bend luck. You
-either change the person you give to, or peek at three letters of the name of
-someone's Secret Santa, provided that Santa has locked their draw. Locking is
-free, and reading locks you too. The point is fun and suspense among friends,
-not security.
+Everyone gets **one change**. The point is fun and suspense among friends,
+not security. Same plumbing as Halloween (a Google Sheet in the organiser's
+Drive, an Apps Script web app), Christmas look.
 
-It's a sibling of the Halloween app: same plumbing (a Google Sheet in the
-organiser's Drive, an Apps Script web app), Christmas look.
+The first version of this document described sucre d'orge points, locking,
+buying three letters of a Santa's name, a table of Santas and the gift rule.
+The organiser dropped all of them while reviewing the mockup.
 
-## 2. Words used below
+## 2. Words
 
 | Term | Meaning |
 |---|---|
-| **Santa of X** | the person who gives to X |
-| **your person** | the person you give to. The UI must keep the two directions apart: "ton Père Noël" only ever means the one who gives to *you* |
-| **the hat** (le chapeau) | participants nobody has drawn yet |
-| **sucre d'orge** | the spendable point; everyone starts with one |
-| **locked** (verrouillé) | your draw is final; only a full reset undoes it |
+| **your person** | the person you give to |
+| **the hat** (le chapeau) | participants nobody gives to yet; always as many as people still to draw |
 | **waiting line** (file d'attente) | people who asked to change when the hat couldn't serve them |
 | **Super Admin** | the organiser, who is also a participant |
 
-## 3. Goals
+## 3. Goals, non-goals, anti-goals
 
+Goals:
 - Everyone ends with exactly one person to give to, never themselves, and
   everyone receives exactly one present.
-- The reveal is a moment: an effect, not a line of text.
-- Once in, a participant sees their person, their sucre d'orge, the actions
-  that spend it (each button says "Dépenser mon sucre d'orge : …"), the table,
-  and the rules.
+- The reveal is a moment: a 3D bauble that spins and stops on the name.
 - The draws stay secret from everyone using the app, the Super Admin included.
-- It looks and feels like Christmas.
+- It looks and feels like Christmas, and works on any phone.
 
-## 4. Non-goals
+Non-goals:
+- Exclusions (couples), wish lists, gift tracking, emails or notifications.
+- Several events in one sheet. Real security: 4-digit codes stop friends
+  opening each other's page for a laugh, nothing more.
 
-- Exclusions (couples not drawing each other), wish lists, gift tracking,
-  emails or notifications.
-- Several events or years in one sheet.
-- Real security. 4-digit codes stop friends opening each other's page for a
-  laugh; they don't stop a determined attacker. Same stance as Halloween.
-
-## 5. Anti-goals — failures even if it "works"
-
+Anti-goals:
 - Someone draws themselves, or the last person in has no valid name left.
-- A response sent to a participant's browser contains a name they aren't
-  entitled to: anyone else's person, or any Santa's name beyond the three
-  letters they bought.
-- A sucre d'orge is spent and nothing happens, or something happens without it
+- A response sent to a browser names anyone else's person.
+- A change is spent and nothing happens, or something happens without it
   being spent.
-- Letters someone bought later point at the wrong person.
-- Real names end up in the repo. It will be public, for GitHub Pages.
+- Real names in the repo, which is public for GitHub Pages.
 
-## 6. Constraints
+## 4. Constraints
 
-- Google Apps Script web app bound to a Google Sheet in the organiser's Drive,
-  executing as the organiser, open to anyone with the link
-  (`executeAs: USER_DEPLOYING`, `access: ANYONE_ANONYMOUS`, as in Halloween).
-- Codes and draws live in **separate tabs**. The organiser accepts that, as
-  the sheet's owner, they could see the draws by opening that tab. The app
-  itself never shows them.
-- Every write runs under the `LockService` script lock, on a fresh read.
-  There are no network calls, so nothing needs to happen outside the lock.
-- French UI with "tu", French code comments and README, as in Halloween.
-- Offline tests in Node that load the real `.gs` files into a sandbox, as
-  Halloween's `tests/run-tests.js` does.
-- Local repo at `~/Documents/dev/perso/noel`. Nothing is pushed and no GitHub
-  repo is created until the organiser says so.
-- No real names anywhere in the repo. They're typed into the sheet. The
-  preview and the tests use made-up names.
+- Apps Script web app bound to the sheet, executing as the organiser, open
+  to anyone with the link (`USER_DEPLOYING`, `ANYONE_ANONYMOUS`).
+- Every call runs under the script lock on a fresh read. No network calls.
+- French UI with "tu", French comments and README.
+- Offline Node tests that load the real `.gs` files into a sandbox.
+- The admin password lives in Script Properties, set from the sheet menu.
 
-## 7. Approaches
+## 5. Approaches
 
-1. **New repo seeded from the Halloween code, without its history — chosen.**
-   It keeps what already works there: sheet access, codes, the admin password
-   in Script Properties, the lock pattern, the test sandbox, the local
-   preview, the GitHub Pages wrapper. Gemini goes. The draw logic, the page
-   and the look are new.
-2. Fork the Halloween repo with its history. Rejected: it carries villain and
-   Gemini commits into a Christmas app, and the two read as one project.
-3. Another stack (Firebase, a small server). Rejected: it breaks "results in a
+1. **New repo shaped like Halloween, without its history — chosen.** It
+   keeps what already works there: sheet access, codes, the password in
+   Script Properties, the lock, the test sandbox, the local preview, the
+   GitHub Pages wrapper.
+2. Fork the Halloween repo. Rejected: villain and Gemini history in a
+   Christmas app.
+3. Another stack (Firebase, a small server). Rejected: breaks "results in a
    Google Sheet in my Drive" and adds something to host.
 
-The organiser agreed to 1.
+## 6. The sheet
 
-## 8. The sheet
+**Participants** (the organiser fills it from the menu): `Nom | Code | Première visite`.
+Codes are unique, 4 digits, never starting with 0 (Sheets would drop it), and
+stored as text.
 
-**Participants** — the tab the organiser edits.
-`Nom | Code | Première visite`
+**Tirages** (written by the app, hidden), one row per person who has drawn:
+`Offrant | Destinataire | A changé | En attente depuis | Pourquoi | À dévoiler | Modifié le`.
+`Pourquoi` is the last reason the person changed (premier, changement,
+échange, remélangé) and picks the line shown above the name. `À dévoiler`
+means the page replays the reveal; the page clears it once played.
 
-- One row per person. Names must contain at least three letters (checked at
-  import), since the hint reads three.
-- `Code`: a unique 4-digit code, generated by the menu, never overwritten.
-- `Première visite`: when they first opened the page. The Super Admin panel
-  reads it (§11). It survives resets.
+## 7. The rules (`Tirage.gs`, pure)
 
-**Tirages** — written by the app, hidden tab. One row per participant once
-they have drawn, keyed by name.
-`Offrant | Destinataire | Verrouillé | A changé | En attente depuis | À dévoiler | À éviter | Modifié le`
+- **Picking from the hat.** Uniformly among the names that aren't the drawer,
+  aren't excluded for this pick, and leave everyone still to draw matchable
+  to the rest of the hat with nobody getting themselves (bipartite matching).
+  Without that guard the last person can be left facing only their own name.
+- **First visit.** A participant with no person draws one when they log in.
+- **Change**, once: the old person goes back into the hat and they draw
+  another (never the old one). If the hat can't serve them, they swap with
+  the oldest person in the waiting line for whom neither gets themselves. If
+  there's none, they join the line and keep their person until a swap or a
+  reshuffle. A wait can't be cancelled.
+- **Reshuffle a selection** (Super Admin, 3 or more people): their persons
+  are redistributed among them; nobody gets their old person or themselves;
+  everyone else is untouched; each member gets their change back and sees
+  the reveal on their next visit. Members who hadn't drawn yet draw now,
+  which also unblocks someone added after everyone else drew.
+- **Reset everything**: clears Tirages. Visits are kept, so people who come
+  back see "les lutins ont tout remélangé".
+- **Integrity**: a sheet edited by hand into an impossible state (someone
+  giving to themselves, a name given twice, a name no longer in
+  Participants) is refused rather than guessed at. Participants get a
+  general message; the Super Admin sees the detail and can reset.
 
-- `Destinataire` empty means not drawn (after a group reset the row stays, so
-  `À éviter` survives).
-- `A changé`: spent their sucre d'orge on a change this round.
-- `En attente depuis`: when they joined the waiting line; empty otherwise.
-  The line is served oldest first.
-- `À dévoiler`: why their person changed since they last saw it — `premier`
-  (first draw), `remélangé` (drawing again after a reset: they already have a
-  `Première visite`), `changement` or `échange`. Empty once seen. The page
-  plays the reveal with a line matching the reason, then tells the server,
-  which clears it.
-- `À éviter`: who they had before a group reset. Their next draw avoids that
-  name if it can, then the field is cleared.
+## 8. What a participant sees
 
-**Indices** — written by the app, hidden tab. One row per hint bought.
-`Qui | Père Noël de | Lettres | Le`
+- **Login**: the 4-digit code alone, kept in `sessionStorage`.
+- **Header**: "Noël 2026 · J-XX" counting down to 25 December, "Secret
+  Santa", "Chacun tire un nom en secret."
+- **Reveal**: the 3D bauble with "Cliquer pour révéler" on its band; the
+  invite disappears on click; the bauble spins about 30 turns with motion
+  blur, stops exactly on the name, which grows slightly. No sway; the cap
+  and ring turn with it; no window reflection. Without WebGL2: a gift to
+  open, then the name in gold letters.
+- **Below the name**: "Envie d'un autre nom ? Changer de secret santa (une
+  seule fois)", then "Tu as déjà utilisé ton changement" or the waiting
+  message. The confirmation says what will happen (hat, swap or waiting
+  line), from a dry run on the server.
+- **What the browser receives**: your name, your person, why it changed, the
+  flags above, and the other participants' names for the bauble's reel.
+- **Freshness**: the page re-reads its state when it regains focus, unless a
+  reveal or a window is open.
 
-**Points are derived, never stored:** one, minus one if `A changé`, minus the
-number of the person's rows in Indices. Resets clear those, so the refund
-needs no step of its own and can't drift from what was actually spent.
+## 9. Super Admin
 
-## 9. The rules (server)
+Opens from a link in the footer, with the password. Shows names, codes, and
+for each "a ouvert", "pas encore" or "en attente"; counts of people who have
+drawn and who are waiting. Never who gives to whom. Checkbox selection to
+reshuffle 3 or more, and "Tout réinitialiser" with a second click to confirm.
 
-### Invariants — true after every operation
+Sheet menu "🎄 Noël": install the tabs, add participants (a comma-separated
+prompt), set the password, generate missing codes, show the list to send
+out, reset everything.
 
-- Every `Destinataire` is a participant, appears at most once, and is never
-  the `Offrant`.
-- The hat (people who are nobody's `Destinataire`) is the same size as the
-  set of people with no `Destinataire`.
-- The people still to draw can always be matched to the hat with nobody
-  getting themselves.
-- A locked person's `Destinataire` never changes, except by full reset.
-- Every Indices row is about a Santa who is locked and is still that person's
-  Santa.
-- Nobody's points go below zero.
-
-### Picking from the hat
-
-Used by the first visit, by a change, and by the redraw after a group reset.
-
-Choose at random, evenly, among the names in the hat that:
-
-1. aren't the drawer,
-2. aren't excluded for this pick (the drawer's current person, on a change),
-3. leave the rest matchable: the people still to draw can be paired with the
-   names left in the hat, nobody getting themselves.
-
-`À éviter` is a preference, not a rule. First look for picks that keep it
-satisfiable for everyone still to draw. If there are none, ignore it. Self is
-never relaxed. With twelve people a backtracking search over the remaining
-pairs is instant.
-
-If there is no valid pick at all, the operation refuses with a clear error and
-writes nothing.
-
-### First visit
-
-A participant with no `Destinataire` gets one when they log in, picked from
-the hat, and `À dévoiler` is set. `Première visite` is filled in if empty.
-
-### Change — "Dépenser mon sucre d'orge : changer de personne"
-
-Allowed when: they have a person, aren't locked, aren't waiting, have a point.
-Before spending, a confirmation says it can't be undone. If the hat is empty,
-it also warns that they'll probably have to wait for someone else to change.
-
-1. **Hat.** Pick from the hat, excluding their current person, counting the
-   current person as back in the hat for the matchability check. If there's a
-   pick: assign it, the old person goes back into the hat, set `A changé` and
-   `À dévoiler`.
-2. **Swap.** Otherwise, walk the waiting line, oldest first, and take the
-   first person Q for whom a swap gives neither of them themselves. Swap the
-   two people. Clear Q's `En attente depuis`, set `À dévoiler` for both, set
-   `A changé` for the one asking (Q already paid).
-3. **Wait.** Otherwise they join the line: `En attente depuis` = now,
-   `A changé` set. They keep their person until a swap or a group reset.
-
-A wait can't be cancelled, and a waiting person can't lock: their person may
-still change in a swap.
-
-### Three actions
-
-| # | Button | Costs | Allowed when |
-|---|---|---|---|
-| 1 | Dépenser mon sucre d'orge : changer de personne | 1 | has a person, not locked, not waiting, has a point |
-| 2 | 🔒 Verrouiller ma personne | free | has a person, not locked, not waiting |
-| 3 | Dépenser mon sucre d'orge : lire 3 lettres | 1 | has a person, not waiting, has a point |
-
-Only a locked Santa can be read, and reading needs you to be locked as well.
-
-**Lock (2).** A warning: locking is forever, and the change button goes away
-for good. Then a 🔒 sits next to their person, and the row of their person
-becomes readable by everyone else.
-
-**Letters (3).**
-
-1. If they aren't locked yet, they get the lock warning first, and are locked
-   when they accept. Refusing stops here, nothing spent.
-2. If no one else is locked, so there's no row they could read: the
-   **first-person popup**. It says they're now locked, shows the list of
-   participants with their Santas (none of them locked yet), and asks them to
-   come back once others have locked. The sucre d'orge stays theirs.
-3. Otherwise the table switches to pick mode (§10). Leaving pick mode without
-   choosing keeps the point.
-
-Because pressing 3 locks you, the next person to press it always has at least
-one Santa to read. So at most one person, the first, ever sees the popup
-(until a full reset).
-
-### Reading letters
-
-They pick row X in pick mode. Allowed when: they're locked, have a point, X
-has a Santa, that Santa is locked and isn't them, and they haven't already
-read X.
-
-Take the Santa's name, keep letters only, uppercase, accents removed. Pick
-three different positions at random, shuffle the letters, store them in
-Indices, return the three letters and nothing else (no length, no positions).
-A row already read shows its stored letters again at no cost.
-
-## 10. What a participant sees
-
-The participant always sees the page as described below. A sketch, not a
-design:
-
-```
-            ❄  NOËL 2026 · SECRET SANTA  ❄          J-27
- ┌───────────────────────────────────────────────────────┐
- │  Salut Alice 🎄 — cette année, tu gâtes…              │
- │        [ 🎁 touche pour ouvrir ]   →   HECTOR 🔒      │
- ├───────────────────────────────────────────────────────┤
- │  🍬 Il te reste 1 sucre d'orge                        │
- │  [ Dépenser mon sucre d'orge : changer de personne ]  │
- │  [ 🔒 Verrouiller ma personne · gratuit ]             │
- │  [ Dépenser mon sucre d'orge : lire 3 lettres ]       │
- ├───────────────────────────────────────────────────────┤
- │  Qui est le Père Noël de… ?                           │
- │  Alice      🔒 ? ? ?                                  │
- │  Bruno      — pas verrouillé                          │
- │  Garance    🔒 R · E · T                              │
- │  Hector     🎅 c'est toi                              │
- ├───────────────────────────────────────────────────────┤
- │  📜 Fait maison OU 20 € maximum · comment ça marche   │
- └───────────────────────────────────────────────────────┘
-```
-
-- **Login:** one field, the 4-digit code. Kept in `sessionStorage` as in
-  Halloween.
-- **Your person:** when `À dévoiler` is set, a wrapped present. Tap it: the
-  ribbon comes off, snow bursts, the name appears, and the server is told it
-  was seen. Otherwise the name is shown directly, with 🔒 if locked, or
-  "⏳ en attente d'un échange — c'est toujours ta personne pour l'instant"
-  while waiting. The reveal's line follows the `À dévoiler` reason, so after
-  a reset or a swap they're told the elves reshuffled their draw.
-- **Buttons:** shown in every state. When a button can't be used, it's
-  disabled with the reason underneath (no point left, locked, waiting).
-- **The table:** all participants, alphabetical. On the right:
-  - the row of your person: "🎅 c'est toi"
-  - a Santa who is locked: "🔒 ? ? ?", clickable in pick mode
-  - a row you've read: "🔒" plus the three letters
-  - otherwise: "— pas verrouillé". The table doesn't tell "not drawn yet"
-    from "not locked".
-  - your own row behaves like any other, so you can read your own Santa.
-- **Rules:** "Fait maison OU 20 € maximum", plus a short explanation of the
-  sucre d'orge and the two buttons, always visible.
-- **What the browser receives:** your name, your person, your status
-  (locked, waiting, to reveal), your points, whether the hat is empty, and for
-  each table row: the name, whether its Santa is locked, whether it's your
-  person, and your letters if you bought them. Never a Santa's name.
-- **Freshness:** every action returns the whole fresh state. The page also
-  refetches when it regains focus.
-
-## 11. Super Admin
-
-The password lives in Script Properties, set from the sheet menu, as in
-Halloween. The panel opens from a "Super Admin" link on the page.
-
-- **List:** names, codes (to send out), and whether each has opened the page
-  yet (`Première visite`). Counts only for the rest: how many have drawn, how
-  many are locked, how many are waiting. No per-person draw status, so the
-  admin can't tell who a group reset touched.
-- **Reset everything:** after confirmation, clears Tirages and Indices.
-  Everyone draws again on their next visit, with the reveal. Points come back
-  because they're derived.
-- **Reset a group:** the admin enters a number N, at least 3.
-  - The group is everyone waiting, topped up at random with people who have
-    drawn and aren't locked, until it has N people. If more than N are
-    waiting, all of them are taken.
-  - Locked people are never in a group, since someone may have read letters
-    of their name.
-  - If fewer than N people are eligible, it refuses and says how many are.
-  - For each member: `À éviter` = their person, then clear `Destinataire`,
-    `A changé` (point back), `En attente depuis`.
-  - The admin only sees "N personnes remises dans le chapeau".
-
-**Sheet menu "🎄 Noël":** install the tabs (Tirages and Indices hidden),
-import names (paste a list into a prompt), generate missing codes, set the
-Super Admin password, show the list to send out, reset everything.
-
-**Integrity:** if Tirages or Indices name someone who isn't in Participants
-(renamed or removed), or the state can't be completed (someone added at the
-very end, alone in the hat), every call refuses with a message telling the
-organiser what to do: fix the name, reset a group, or reset everything. No
-guessing.
-
-## 12. Look and feel
-
-A cosy Christmas evening: deep night and forest tones, warm gold lights, red
-ribbon accents, falling snow, a display typeface with character, the
-gift-box reveal. Snow and the reveal honour `prefers-reduced-motion`. Mobile
-first: the link will be opened from a messaging app. The builder uses the
-frontend-design skill. The organiser sees it in the local preview before
-deploying.
-
-## 13. Around the app (carried over from Halloween)
+## 10. Around the app
 
 - `docs/index.html`: the GitHub Pages wrapper with Open Graph tags and the app
-  in an iframe. `docs/og.png` is generated from `tools/og-card.html`.
-  `docs/_config.yml` excludes `superpowers/`, so this file isn't served.
-- `tools/build-preview.js`: a local preview running the real server code
-  against an in-memory sheet with made-up names.
-- `tools/copier.sh`: copies each file to the clipboard for the Apps Script
-  editor, with this project's file list.
-- `.gitignore` and `.claspignore` as in Halloween. A README in French.
+  in an iframe; the web app URL is written in one place. `docs/og.png` comes
+  from `tools/og-card.html`. `docs/_config.yml` keeps this folder off the site.
+- `tools/build-preview.js`: a local preview running the real server code on
+  an in-memory sheet (`tools/faux-classeur.js`), kept in `localStorage`.
+- `tools/copier.sh`: copies each file for the Apps Script editor.
 
-## 14. Tests
+## 11. Tests
 
-- The Halloween sandbox approach: real `.gs` files, fake `SpreadsheetApp`,
-  `LockService`, `PropertiesService`.
-- **Invariants on many seeds:** random sequences of first visits, changes,
-  locks, reads, group resets and full resets. Check every invariant of §9
-  after every step.
-- **The matchability guard:** a scenario where, without it, the last person
-  would be left with only themselves. Show the test fails with the guard
-  switched off.
-- **Leak audit:** for every participant-facing response in those scenarios,
-  assert it contains no name the viewer isn't entitled to.
-- **Spending:** every spend either changes state as §9 describes or is
-  refused with no change at all.
-- **Letters:** always three, all from the Santa's name, uppercase, no
-  accents; the response carries nothing else about the name.
+- Rules on many seeds: full draws in random orders, changes, swaps, waiting
+  line, reshuffles, random sequences of all operations, with an independent
+  consistency check after every step. The matchability guard is shown to
+  matter by switching it off.
+- Server on a fake sheet: menu, login, persistence, refusals that write
+  nothing, the leak audit (each response names only its viewer, their
+  person and the participant list), the admin panel unchanged when two draws
+  are swapped in the sheet, a sheet broken by hand.
+- Repo audit: every project file is in `copier.sh`, the clasp token is
+  ignored by git and by clasp.
+- Browser (outside the repo): the full path on the preview with several
+  people, the bauble's last spin frame identical to its resting frame, and
+  the gift fallback without WebGL.
 
-## 15. Calls made without the organiser (check these)
+## 12. Calls made without the organiser
 
-- The point is called **sucre d'orge** 🍬.
-- Reading letters needs you to be locked, and button 3 locks you first if
-  you aren't (this is what keeps the first-person popup to one person).
-- A waiting person can't lock.
-- Login is the 4-digit code alone, since codes are unique.
-- A third hidden tab, **Indices**, holds bought hints. Tirages is hidden too.
-- Points are derived from what was spent, not stored.
-- A wait can't be cancelled.
-- The group reset always includes everyone waiting, and never locked people.
-- People in a group reset avoid their old person if possible; a full reset
-  starts fresh, with no avoidance.
-- The table is alphabetical and doesn't distinguish "not drawn" from "not
-  locked".
-- You can read your own Santa's letters.
-- The Super Admin sees who has opened the page, not who has drawn.
-- Letters are shown as capitals without accents.
-- The countdown targets 24 December 2026, set in one constant.
+- One change each; the waiting line and swap mechanics carried over from
+  the first design.
+- The change confirmation states the actual outcome, including a third
+  wording for the swap case: "quelqu'un attend un échange : tu lui donnes X
+  et tu prends sa personne".
+- The admin list shows "en attente" per person, so the organiser can unblock
+  a waiting person with a reshuffle.
+- A reshuffle may include people who haven't drawn yet.
+- The Super Admin password is checked before the lock, and a wrong one waits
+  1.5 s.
 
-## 16. Accepted leaks
+## 13. Accepted leaks
 
-- The sheet's owner can open the hidden tabs.
-- Someone who announces "I just locked" gives away which row turned 🔒.
+- The sheet's owner can open the hidden tab.
+- Someone told their change "will be a swap" learns that someone else is
+  waiting, not who.
 - 4-digit codes can be guessed by someone determined.
-
-## 17. Left to the builder
-
-Exact wording, visual design and animation, file split, function names, how
-the tests are organised, and how pick mode looks.
