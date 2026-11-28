@@ -125,6 +125,14 @@
   }
   .bouton:active:not(:disabled) { transform: translateY(1px); }
   .bouton:disabled { opacity: .42; cursor: not-allowed; }
+  /* Le bouton qui attend le serveur : son texte garde la place, un petit cercle tourne par-dessus. */
+  .bouton.charge { position: relative; color: transparent; pointer-events: none; }
+  .bouton.charge::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+    border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff;
+    animation: charge .7s linear infinite;
+  }
+  @keyframes charge { to { transform: rotate(360deg); } }
   .bouton.principal {
     justify-content: center; border: 0; color: var(--encre);
     background: linear-gradient(180deg, var(--or-pale), var(--or));
@@ -330,6 +338,7 @@
     .cadeau, .ampoule, .entree, .boule { animation: none; }
     .cadeau .couvercle, .cadeau .lumiere { transition: none; }
     .nom-affiche, .nom-affiche * { animation: none !important; }
+    .bouton.charge::after { animation-duration: 2.4s; }   /* il doit tourner pour dire « ça charge », mais lentement */
   }
 
   .fenetre .erreur:empty { display: none; }

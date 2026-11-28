@@ -178,33 +178,36 @@
     ouvrirFenetre('Changer de secret santa ?', texte(p) +
       '<p class="avert">Tu ne peux changer qu’une seule fois. Pas de retour en arrière.</p>', [
       { label: 'Garder ' + S.personne, genre: 'fantome' },
-      { label: 'Changer', genre: 'danger', action: changer }
+      { label: 'Changer', genre: 'danger', garder: true, action: changer }
     ]);
   }
 
-  // La boule tourne pendant que le serveur répond, puis s'arrête prête pour la révélation, ou revient au
-  // prénom si on part en file d'attente. La page ne change qu'une fois la boule arrêtée : rien ne saute.
+  // Le serveur met une à trois secondes à répondre : la fenêtre reste ouverte et son bouton « Changer » tourne.
+  // Une fois la réponse là, la boule fait un tour rapide qui efface le prénom, puis la page se redessine.
   var patiente = false;
-  function changer() {
-    if (patiente) return;   // un seul changement à la fois : un second ferait tourner une boule qui ne s'arrêterait plus
+  function changer(bouton) {
+    if (patiente) return;   // un seul changement à la fois
+    patiente = true;
     var avant = S.personne;
-    var tour = STYLE_NOM === 'boule' && Boule.disponible() && !reduit && document.querySelector('.style-boule .boule-noel') ? Boule.patienter() : null;
-    patiente = !!tour;
+    bouton.classList.add('charge'); bouton.setAttribute('aria-busy', 'true');
+    $('fenetre').querySelectorAll('.bouton').forEach(function (b) { if (b !== bouton) b.disabled = true; });
     if ($('b-changer')) $('b-changer').disabled = true;
-    var montrer = function (r) {
-      patiente = false;
-      render();
-      if (r.resultat === 'attente') toast('Tu es dans la file d’attente. ' + avant + ' reste ta personne pour l’instant.');
-      else if (!tour) versPaquet();   // avec la boule, on la regarde déjà : pas de défilement
-    };
     appel('changer', { code: code }, function (r) {
       recevoir(r);
-      if (!tour) montrer(r);
-      else if (r.resultat === 'attente') tour.revenir(function () { montrer(r); });
-      else tour.arreter(function () { montrer(r); });
+      fermerFenetre(true);
+      var tour = r.resultat !== 'attente' && STYLE_NOM === 'boule' && Boule.disponible() && !reduit &&
+        !!document.querySelector('.style-boule .boule-noel');
+      var montrer = function () {
+        patiente = false;
+        render();
+        if (r.resultat === 'attente') toast('Tu es dans la file d’attente. ' + avant + ' reste ta personne pour l’instant.');
+        else if (!tour) versPaquet();   // avec la boule, on la regarde déjà : pas de défilement
+      };
+      if (tour) Boule.relancer(montrer); else montrer();
     }, function (m) {
-      if (tour) tour.revenir(function () { patiente = false; renderActions(); });
-      else renderActions();
+      patiente = false;
+      fermerFenetre(true);
+      renderActions();
       toast(m);
     });
   }
@@ -324,14 +327,16 @@
       var b = document.createElement('button');
       b.className = 'bouton ' + (a.genre || '');
       b.textContent = a.label;
-      b.addEventListener('click', function () { if (!a.garder) fermerFenetre(); if (a.action) a.action(); });
+      b.addEventListener('click', function () { if (!a.garder) fermerFenetre(); if (a.action) a.action(b); });
       rangee.appendChild(b);
     });
     $('voile').hidden = false;
     var boutons = rangee.querySelectorAll('.bouton');
     (boutons[boutons.length - 1] || f).focus();
   }
-  function fermerFenetre() {
+  // Pendant qu'un bouton de la fenêtre attend le serveur, elle ne se ferme qu'à sa réponse (force).
+  function fermerFenetre(force) {
+    if (!force && $('fenetre').querySelector('.charge')) return;
     $('voile').hidden = true;
     if (focusAvant && document.contains(focusAvant)) focusAvant.focus();
   }
