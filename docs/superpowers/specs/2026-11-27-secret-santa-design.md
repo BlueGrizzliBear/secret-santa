@@ -76,7 +76,8 @@ stored as text.
 **Tirages** (written by the app, hidden), one row per person who has drawn:
 `Offrant | Destinataire | A changé | En attente depuis | Pourquoi | À dévoiler | Modifié le`.
 `Pourquoi` is the last reason the person changed (premier, changement,
-échange, remélangé) and picks the line shown above the name. `À dévoiler`
+échange, remélangé) and picks the line shown above the name (none for a
+first draw or a redraw: the organiser's reshuffles aren't announced). `À dévoiler`
 means the page replays the reveal; the page clears it once played.
 
 ## 7. The rules (`Tirage.gs`, pure)
@@ -96,8 +97,8 @@ means the page replays the reveal; the page clears it once played.
   everyone else is untouched; each member gets their change back and sees
   the reveal on their next visit. Members who hadn't drawn yet draw now,
   which also unblocks someone added after everyone else drew.
-- **Reset everything**: clears Tirages. Visits are kept, so people who come
-  back see "les lutins ont tout remélangé".
+- **Reset everything**: clears Tirages. Everyone draws again on their next
+  visit and sees the reveal again, with no line about the reset.
 - **Integrity**: a sheet edited by hand into an impossible state (someone
   giving to themselves, a name given twice, a name no longer in
   Participants) is refused rather than guessed at. Participants get a
