@@ -300,6 +300,17 @@ module.exports = function () {
     verifie('…F prend C', e.fiches.F.destinataire, 'C');
     verifie('…E attend toujours', e.fiches.E.attente, 1000);
 
+    // Sans famille, on n'est de la famille de personne : deux sans-famille peuvent tomber l'un sur l'autre.
+    let entreSansFamille = 0;
+    for (let graine = 1; graine <= 40; graine++) {
+      const g4 = bacASable({ fichiers: ['Tirage.gs'], graine });
+      const e4 = g4.nouvelEtat_(['A', 'B', 'C', 'D']);
+      familles(e4, { A: '', B: '', C: 'x', D: 'y' });
+      g4.tirer_(e4, 'A');
+      if (e4.fiches.A.destinataire === 'B') entreSansFamille++;
+    }
+    verifie('deux personnes sans famille ne sont pas de la même famille (A tombe parfois sur B)', entreSansFamille > 0, true);
+
     let refuses = 0, defauts = 0;
     for (let graine = 1; graine <= 50; graine++) {
       const g2 = bacASable({ fichiers: ['Tirage.gs'], graine });
