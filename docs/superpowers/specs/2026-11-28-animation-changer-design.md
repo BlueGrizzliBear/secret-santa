@@ -48,3 +48,20 @@ should read as one continuous motion.
     the invite hidden;
   - in the waiting case, the final frame equals the frame before the click.
 - Each comparison is shown to fail with a deliberately broken stop.
+
+## Revision — same evening, at the organiser's request
+
+The spin lasted as long as the server took to answer, plus a long brake.
+The organiser asked for a much shorter spin, and suggested a small loader
+on the button for the server wait.
+
+- **While the server answers:**
+  - the confirmation window stays open;
+  - its « Changer » button shows a spinning circle, keeping its size;
+  - the other button is disabled;
+  - the window can't be closed.
+- **New person:** the window closes, and the bauble does a quick fixed spin
+  that erases the name. It stops on a slot, ready to reveal: the same image
+  as the « Cliquer pour révéler » bauble.
+- **Waiting line or error:** the window closes and a message says what
+  happened. The bauble doesn't spin, because nothing about it changes.
