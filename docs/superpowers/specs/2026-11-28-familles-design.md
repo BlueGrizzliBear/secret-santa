@@ -45,8 +45,9 @@ leaving someone without a name.
   a family of one.
 - The same rule applies to the first draw, the change (through the hat),
   and the Super Admin reshuffle. For a swap with the waiting line, among
-  the valid partners the one creating the fewest same-family gifts wins,
-  then the one waiting longest.
+  the valid partners the one leaving the fewest same-family gifts wins (the
+  pairs the swap creates, minus the partner's pair it undoes), then the one
+  waiting longest.
 - The existing guard (the last person never left facing their own name)
   becomes the "forbidden" cost of the assignment.
 - "Installer les onglets" adds the Famille header to an existing

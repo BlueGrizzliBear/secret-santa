@@ -300,6 +300,17 @@ module.exports = function () {
     verifie('…F prend C', e.fiches.F.destinataire, 'C');
     verifie('…E attend toujours', e.fiches.E.attente, 1000);
 
+    // B gâte G, de sa famille : l'échange avec B défait ce cadeau en famille autant qu'il en crée un.
+    const g3 = bacASable({ fichiers: ['Tirage.gs'] });
+    const e3 = etatAvec(g3, ['A', 'B', 'C', 'D', 'E', 'F', 'G'],
+                        ['A>C', 'F>D', 'E>G', 'B>A', 'C>B', 'D>E', 'G>F']);
+    familles(e3, { A: 'x', D: 'x', C: 'y', E: 'y', G: 'y', F: 'z', B: '' });
+    Object.assign(e3.fiches.F, { aChange: true, attente: 1000 });
+    Object.assign(e3.fiches.E, { aChange: true, attente: 2000 });
+    verifie('échange : F attend depuis plus longtemps, mais avec E il reste moins de cadeaux en famille',
+            g3.changer_(e3, 'A') === 'echange' && e3.fiches.A.destinataire, 'G');
+    verifie('…E prend C, F attend toujours', e3.fiches.E.destinataire + ' ' + e3.fiches.F.attente, 'C 1000');
+
     // Sans famille, on n'est de la famille de personne : deux sans-famille peuvent tomber l'un sur l'autre.
     let entreSansFamille = 0;
     for (let graine = 1; graine <= 40; graine++) {

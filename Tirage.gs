@@ -169,8 +169,8 @@ function tirer_(etat, qui) {
  * L'unique changement. Dans l'ordre :
  *   1. le chapeau : l'ancienne personne y retourne, on en tire une autre ;
  *   2. l'échange : avec quelqu'un de la file d'attente, si aucun des deux ne
- *      tombe sur soi ; d'abord celui qui fait le moins de cadeaux en famille,
- *      puis le plus ancien ;
+ *      tombe sur soi ; d'abord celui après qui il reste le moins de cadeaux en
+ *      famille, puis le plus ancien ;
  *   3. sinon, la file d'attente. On garde sa personne jusqu'à ce que
  *      quelqu'un d'autre change, ou que l'organisateur remélange.
  * Renvoie 'chapeau', 'echange' ou 'attente'.
@@ -190,7 +190,10 @@ function changer_(etat, qui) {
     return 'chapeau';
   }
 
-  const enFamille = q => Number(memeFamille_(etat, qui, etat.fiches[q].destinataire)) + Number(memeFamille_(etat, q, ancien));
+  // Ce que l'échange change au compte des cadeaux en famille : les deux qu'il crée, moins celui de l'autre qu'il défait.
+  // (Celui de qui, vers ancien, disparaît quel que soit l'autre.)
+  const enFamille = q => Number(memeFamille_(etat, qui, etat.fiches[q].destinataire)) + Number(memeFamille_(etat, q, ancien)) -
+                         Number(memeFamille_(etat, q, etat.fiches[q].destinataire));
   const autre = etat.noms
       .filter(q => q !== qui && etat.fiches[q].attente !== null && etat.fiches[q].destinataire !== qui && ancien !== q)
       .sort((a, b) => enFamille(a) - enFamille(b) || etat.fiches[a].attente - etat.fiches[b].attente)[0];
