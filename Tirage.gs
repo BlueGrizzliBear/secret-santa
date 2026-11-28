@@ -10,6 +10,8 @@
  *   aDevoiler     sa personne a changé depuis qu'il l'a vue : la page rejoue la révélation
  *   venu          il a déjà ouvert la page (lu dans Participants, jamais écrit ici)
  *   modifie       quand sa personne a changé pour la dernière fois (ms)
+ *   famille       sa famille, en clé (cle_) ; '' s'il n'en a pas. Elle oriente le tirage
+ *                 et n'est jamais montrée.
  *
  * « Le chapeau », ce sont les participants que personne ne gâte encore.
  * Il compte toujours autant de noms qu'il reste de gens à tirer.
@@ -37,7 +39,8 @@ function nouvelEtat_(noms) {
   });
   const fiches = {};
   noms.forEach(n => {
-    fiches[n] = { destinataire: '', aChange: false, attente: null, pourquoi: '', aDevoiler: false, venu: false, modifie: null };
+    fiches[n] = { destinataire: '', aChange: false, attente: null, pourquoi: '', aDevoiler: false, venu: false, modifie: null,
+                  famille: '' };
   });
   return { noms: noms.slice(), fiches: fiches };
 }
@@ -52,22 +55,48 @@ function aTirer_(etat) {
   return etat.noms.filter(n => !etat.fiches[n].destinataire);
 }
 
+/** Sans famille, on n'est de la famille de personne. */
+function memeFamille_(etat, a, b) {
+  const f = etat.fiches[a].famille;
+  return !!f && f === etat.fiches[b].famille;
+}
+
 /**
- * Peut-on donner à chaque offrant un nom différent de la liste, sans qu'aucun
- * ne tombe sur un nom interdit ? (Couplage biparti, chemins augmentants.)
+ * Le moins qu'on puisse payer pour donner à chaque offrant un nom différent de
+ * la liste. cout(o, n) vaut 0, 1 (un cadeau dans sa famille) ou Infinity
+ * (interdit) ; Infinity s'il n'y a aucune solution. (Méthode hongroise.)
  */
-function appariable_(offrants, noms, interdit) {
-  if (offrants.length !== noms.length) return false;
-  const tenu = Object.create(null);   // nom → offrant qui le tient
-  function placer(o, vus) {
-    return noms.some(n => {
-      if (vus[n] || interdit(o, n)) return false;
-      vus[n] = true;
-      if (!(n in tenu) || placer(tenu[n], vus)) { tenu[n] = o; return true; }
-      return false;
-    });
+function coutMin_(offrants, noms, cout) {
+  const n = noms.length;
+  if (offrants.length !== n) return Infinity;
+  const M = n + 1;   // un seul interdit coûte plus que tous les cadeaux en famille réunis
+  const a = offrants.map(o => noms.map(x => Math.min(cout(o, x), M)));
+  const zero = () => new Array(n + 1).fill(0);
+  const u = zero(), v = zero(), p = zero(), way = zero();
+  for (let i = 1; i <= n; i++) {
+    p[0] = i;
+    let j0 = 0;
+    const minv = new Array(n + 1).fill(Infinity), pris = new Array(n + 1).fill(false);
+    do {
+      pris[j0] = true;
+      const i0 = p[j0];
+      let delta = Infinity, j1 = 0;
+      for (let j = 1; j <= n; j++) {
+        if (pris[j]) continue;
+        const c = a[i0 - 1][j - 1] - u[i0] - v[j];
+        if (c < minv[j]) { minv[j] = c; way[j] = j0; }
+        if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+      }
+      for (let j = 0; j <= n; j++) {
+        if (pris[j]) { u[p[j]] += delta; v[j] -= delta; } else minv[j] -= delta;
+      }
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
   }
-  return offrants.every(o => placer(o, Object.create(null)));
+  let total = 0;
+  for (let j = 1; j <= n; j++) total += a[p[j] - 1][j - 1];
+  return total >= M ? Infinity : total;
 }
 
 function auHasard_(liste) {
@@ -87,18 +116,24 @@ function melange_(liste) {
  * Tire une personne pour chacun de `servir`, au hasard, dans `chapeau`.
  * Chaque choix laisse une solution à ceux qui restent, y compris `plusTard`
  * (ceux qui tireront à leur prochaine visite) : sans ça, le dernier à passer
- * pourrait se retrouver seul face à son propre nom.
+ * pourrait se retrouver seul face à son propre nom. Et parmi ces choix, seuls
+ * restent ceux qui permettent encore de finir avec le moins possible de cadeaux
+ * dans une même famille : tirés un par un, on finit aussi bien que tirés d'un coup.
  * Renvoie { offrant: personne }, ou null s'il n'y a aucune solution.
  */
-function attribuer_(chapeau, servir, plusTard, interdit) {
+function attribuer_(etat, chapeau, servir, plusTard, interdit) {
+  const cout = (o, n) => (interdit(o, n) ? Infinity : memeFamille_(etat, o, n) ? 1 : 0);
   let reste = chapeau.slice();
   const ordre = melange_(servir), choix = {};
   for (let k = 0; k < ordre.length; k++) {
-    const qui = ordre[k], suivants = ordre.slice(k + 1).concat(plusTard);
-    const possibles = reste.filter(n => !interdit(qui, n) &&
-                                        appariable_(suivants, reste.filter(x => x !== n), interdit));
-    if (!possibles.length) return null;
-    choix[qui] = auHasard_(possibles);
+    const qui = ordre[k], suivants = ordre.slice(k + 1).concat(plusTard), prix = {};
+    reste.forEach(n => {
+      const c = cout(qui, n);
+      prix[n] = c === Infinity ? c : c + coutMin_(suivants, reste.filter(x => x !== n), cout);
+    });
+    const mieux = Math.min.apply(null, reste.map(n => prix[n]));
+    if (mieux === Infinity) return null;
+    choix[qui] = auHasard_(reste.filter(n => prix[n] === mieux));
     reste = reste.filter(x => x !== choix[qui]);
   }
   return choix;
@@ -122,7 +157,7 @@ function tirer_(etat, qui) {
   const f = fiche_(etat, qui);
   if (f.destinataire) refuser_('Tu as déjà tiré ton nom.');
   const plusTard = aTirer_(etat).filter(n => n !== qui);
-  const choix = attribuer_(chapeau_(etat), [qui], plusTard, (o, n) => o === n);
+  const choix = attribuer_(etat, chapeau_(etat), [qui], plusTard, (o, n) => o === n);
   if (!choix) {
     refuser_('Il ne reste dans le chapeau que ton propre nom. Préviens l\'organisateur : ' +
              'depuis le Super Admin, il peut te remélanger avec deux autres personnes.');
@@ -133,8 +168,9 @@ function tirer_(etat, qui) {
 /**
  * L'unique changement. Dans l'ordre :
  *   1. le chapeau : l'ancienne personne y retourne, on en tire une autre ;
- *   2. l'échange : avec le plus ancien de la file d'attente, si aucun des deux
- *      ne tombe sur soi ;
+ *   2. l'échange : avec quelqu'un de la file d'attente, si aucun des deux ne
+ *      tombe sur soi ; d'abord celui qui fait le moins de cadeaux en famille,
+ *      puis le plus ancien ;
  *   3. sinon, la file d'attente. On garde sa personne jusqu'à ce que
  *      quelqu'un d'autre change, ou que l'organisateur remélange.
  * Renvoie 'chapeau', 'echange' ou 'attente'.
@@ -146,7 +182,7 @@ function changer_(etat, qui) {
   if (f.aChange) refuser_('Tu as déjà utilisé ton changement.');
   const ancien = f.destinataire;
 
-  const choix = attribuer_(chapeau_(etat).concat([ancien]), [qui], aTirer_(etat),
+  const choix = attribuer_(etat, chapeau_(etat).concat([ancien]), [qui], aTirer_(etat),
                            (o, n) => o === n || (o === qui && n === ancien));
   if (choix) {
     donner_(f, choix[qui], 'changement');
@@ -154,9 +190,10 @@ function changer_(etat, qui) {
     return 'chapeau';
   }
 
-  const file = etat.noms.filter(n => n !== qui && etat.fiches[n].attente !== null)
-      .sort((a, b) => etat.fiches[a].attente - etat.fiches[b].attente);
-  const autre = file.find(q => etat.fiches[q].destinataire !== qui && ancien !== q);
+  const enFamille = q => Number(memeFamille_(etat, qui, etat.fiches[q].destinataire)) + Number(memeFamille_(etat, q, ancien));
+  const autre = etat.noms
+      .filter(q => q !== qui && etat.fiches[q].attente !== null && etat.fiches[q].destinataire !== qui && ancien !== q)
+      .sort((a, b) => enFamille(a) - enFamille(b) || etat.fiches[a].attente - etat.fiches[b].attente)[0];
   if (autre) {
     const fq = etat.fiches[autre];
     donner_(f, fq.destinataire, 'échange');
@@ -197,7 +234,7 @@ function remelanger_(etat, groupe) {
   groupe.forEach(n => { avant[n] = etat.fiches[n].destinataire; });
   const chapeau = chapeau_(etat).concat(groupe.map(n => avant[n]).filter(Boolean));
   const plusTard = aTirer_(etat).filter(n => !vus[n]);
-  const choix = attribuer_(chapeau, groupe, plusTard, (o, n) => o === n || avant[o] === n);
+  const choix = attribuer_(etat, chapeau, groupe, plusTard, (o, n) => o === n || avant[o] === n);
   if (!choix) {
     refuser_('Impossible avec ce groupe : quelqu\'un retomberait sur la même personne ou sur soi. ' +
              'Coche quelqu\'un de plus.');

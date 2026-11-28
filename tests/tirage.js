@@ -21,16 +21,25 @@ const personnes = e => e.noms.map(n => n + '>' + (e.fiches[n].destinataire || '�
 
 module.exports = function () {
 
-  section('Appariement : peut-on encore servir tout le monde ?');
+  section('Répartition : le moins de cadeaux en famille, sans jamais bloquer');
   {
     const g = bacASable({ fichiers: ['Tirage.gs'] });
-    const soi = (o, n) => o === n;
-    verifie('seul avec son propre nom : impossible', g.appariable_(['A'], ['A'], soi), false);
-    verifie('seul avec un autre nom : possible', g.appariable_(['A'], ['B'], soi), true);
-    verifie('deux qui se tirent l\'un l\'autre : possible', g.appariable_(['A', 'B'], ['A', 'B'], soi), true);
-    verifie('plus de tireurs que de noms : impossible', g.appariable_(['A', 'B'], ['C'], soi), false);
+    const soi = (o, n) => (o === n ? Infinity : 0);
+    verifie('seul avec son propre nom : impossible', g.coutMin_(['A'], ['A'], soi), Infinity);
+    verifie('seul avec un autre nom : possible', g.coutMin_(['A'], ['B'], soi), 0);
+    verifie('deux qui se tirent l\'un l\'autre : possible', g.coutMin_(['A', 'B'], ['A', 'B'], soi), 0);
+    verifie('plus de tireurs que de noms : impossible', g.coutMin_(['A', 'B'], ['C'], soi), Infinity);
     verifie('deux qui veulent le même seul nom permis : impossible',
-            g.appariable_(['A', 'B'], ['A', 'C'], (o, n) => o === n || n === 'A'), false);
+            g.coutMin_(['A', 'B'], ['A', 'C'], (o, n) => (o === n || n === 'A' ? Infinity : 0)), Infinity);
+    verifie('personne à servir : rien à payer', g.coutMin_([], [], soi), 0);
+    verifie('tout le monde de la même famille : un cadeau en famille chacun',
+            g.coutMin_(['A', 'B'], ['A', 'B'], (o, n) => (o === n ? Infinity : 1)), 2);
+    verifie('une seule répartition sans famille : elle est trouvée',
+            g.coutMin_(['A', 'B'], ['A', 'B'], (o, n) => (o === n ? 1 : 0)), 0);
+    // Les deux répartitions sans famille passent par C ▸ 3, interdit : le mieux possible en coûte 2.
+    const m = { A: [Infinity, 0, 1], B: [0, Infinity, 1], C: [1, 1, Infinity] };
+    verifie('un nom interdit oblige deux cadeaux en famille',
+            g.coutMin_(['A', 'B', 'C'], ['1', '2', '3'], (o, n) => m[o][n - 1]), 2);
   }
 
   section('Premier passage : chacun tire, jamais soi-même');
@@ -52,7 +61,7 @@ module.exports = function () {
     let refusSansGarde = 0;
     for (let graine = 1; graine <= 300; graine++) {
       const g = bacASable({ fichiers: ['Tirage.gs'], graine });
-      g.appariable_ = () => true;
+      g.coutMin_ = () => 0;
       const e = g.nouvelEtat_(DOUZE);
       for (const qui of DOUZE) if (refus(() => g.tirer_(e, qui))) refusSansGarde++;
     }
@@ -211,6 +220,97 @@ module.exports = function () {
     verifie('deux participants au même nom : refusé', !!refus(() => g.nouvelEtat_(['Léa', 'Lea'])), true);
   }
 
+  section('Familles : le moins possible de cadeaux dans une même famille');
+  {
+    const enFamille = e => e.noms.filter(n => {
+      const f = e.fiches[n].famille, d = e.fiches[n].destinataire;
+      return f && d && f === e.fiches[d].famille;
+    }).length;
+    /** Le meilleur tirage complet, cherché parmi toutes les permutations : sans rien emprunter au code testé. */
+    function meilleur(noms, famille) {
+      let min = Infinity;
+      (function placer(i, pris, cout) {
+        if (cout >= min) return;
+        if (i === noms.length) { min = cout; return; }
+        noms.forEach(n => {
+          if (pris.has(n) || n === noms[i]) return;
+          pris.add(n);
+          placer(i + 1, pris, cout + (famille[noms[i]] && famille[noms[i]] === famille[n] ? 1 : 0));
+          pris.delete(n);
+        });
+      })(0, new Set(), 0);
+      return min;
+    }
+    /** Chacun tire à son tour, dans un ordre au hasard ; `trafic` modifie le module avant le tirage. */
+    function partie(graine, trafic) {
+      const g = bacASable({ fichiers: ['Tirage.gs'], graine });
+      const noms = DOUZE.slice(0, 5 + (graine % 3)), nf = 2 + (graine % 2), famille = {};
+      noms.forEach(n => { const k = Math.floor(g.alea() * (nf + 1)); famille[n] = k < nf ? 'famille-' + k : ''; });
+      const e = g.nouvelEtat_(noms);
+      noms.forEach(n => { e.fiches[n].famille = famille[n]; });
+      if (trafic) trafic(g);
+      const ordre = noms.slice().sort(() => g.alea() - 0.5);
+      let refuses = 0;
+      ordre.forEach(n => { if (refus(() => g.tirer_(e, n))) refuses++; });
+      return { e, refuses, attendu: meilleur(noms, famille) };
+    }
+    let ecarts = '', total = 0, refuses = 0;
+    for (let graine = 1; graine <= 150; graine++) {
+      const r = partie(graine);
+      refuses += r.refuses;
+      total += enFamille(r.e);
+      if (!ecarts && (enFamille(r.e) !== r.attendu || defautDuTirage(r.e)))
+        ecarts = 'graine ' + graine + ' : ' + enFamille(r.e) + ' cadeaux en famille, ' + r.attendu + ' possibles — ' + personnes(r.e);
+    }
+    verifie('150 tirages un par un : autant de cadeaux en famille que le meilleur tirage d\'un coup', ecarts, '');
+    verifie('…sans un seul refus', refuses, 0);
+
+    let sansPreference = 0, sansAnticipation = 0;
+    for (let graine = 1; graine <= 150; graine++) {
+      sansPreference += enFamille(partie(graine, g => { g.memeFamille_ = () => false; }).e);
+      sansAnticipation += enFamille(partie(graine, g => {
+        const vrai = g.coutMin_;
+        g.coutMin_ = (o, n, c) => vrai(o, n, (a, b) => (c(a, b) === Infinity ? Infinity : 0));
+      }).e);
+    }
+    verifie('la préférence compte : sans elle, plus de cadeaux en famille (' + sansPreference + ' contre ' + total + ')',
+            sansPreference > total, true);
+    verifie('l\'anticipation compte : en choisissant au mieux pour soi seul, plus de cadeaux en famille (' +
+            sansAnticipation + ' contre ' + total + ')', sansAnticipation > total, true);
+  }
+  {
+    const familles = (e, f) => Object.keys(f).forEach(n => { e.fiches[n].famille = f[n]; });
+    let ecarts = 0;
+    for (let graine = 1; graine <= 30; graine++) {
+      const g = bacASable({ fichiers: ['Tirage.gs'], graine });
+      const e = etatAvec(g, ['A', 'B', 'C', 'D', 'E'], ['A>C']);
+      familles(e, { A: 'x', B: 'x', C: 'y', D: 'y', E: 'y' });
+      if (g.changer_(e, 'A') !== 'chapeau' || !['D', 'E'].includes(e.fiches.A.destinataire)) ecarts++;
+    }
+    verifie('changer par le chapeau : 30 graines, jamais B, de la même famille que A', ecarts, 0);
+
+    const g = bacASable({ fichiers: ['Tirage.gs'] });
+    const e = etatAvec(g, ['A', 'B', 'C', 'D', 'E', 'F'], ['A>C', 'B>E', 'C>F', 'D>A', 'E>B', 'F>D']);
+    familles(e, { A: 'x', B: 'x', C: 'y', D: 'y', E: 'z', F: 'z' });
+    Object.assign(e.fiches.E, { aChange: true, attente: 1000 });
+    Object.assign(e.fiches.F, { aChange: true, attente: 2000 });
+    verifie('échange : E attend depuis plus longtemps, mais l\'échange donnerait B à A, de sa famille',
+            g.changer_(e, 'A'), 'echange');
+    verifie('…A échange donc avec F et prend D', e.fiches.A.destinataire, 'D');
+    verifie('…F prend C', e.fiches.F.destinataire, 'C');
+    verifie('…E attend toujours', e.fiches.E.attente, 1000);
+
+    let refuses = 0, defauts = 0;
+    for (let graine = 1; graine <= 50; graine++) {
+      const g2 = bacASable({ fichiers: ['Tirage.gs'], graine });
+      const noms = ['A', 'B', 'C', 'D', 'E', 'F'], e2 = g2.nouvelEtat_(noms);
+      familles(e2, { A: 'x', B: 'x', C: 'x', D: 'x', E: 'x', F: '' });
+      noms.slice().sort(() => g2.alea() - 0.5).forEach(n => { if (refus(() => g2.tirer_(e2, n))) refuses++; });
+      if (defautDuTirage(e2) || noms.some(n => !e2.fiches[n].destinataire)) defauts++;
+    }
+    verifie('une famille de 5 sur 6 : 50 tirages, personne n\'est bloqué', refuses + defauts, 0);
+  }
+
   section('Au hasard, longtemps : l\'état reste toujours cohérent');
   {
     let pas = 0, premierDefaut = '';
@@ -218,6 +318,7 @@ module.exports = function () {
       const g = bacASable({ fichiers: ['Tirage.gs'], graine });
       const noms = DOUZE.slice(0, 5 + (graine % 8));
       const e = g.nouvelEtat_(noms);
+      noms.forEach((n, i) => { e.fiches[n].famille = ['rouge', 'verte', 'bleue', ''][i % 4]; });
       const auHasard = a => a[Math.floor(g.alea() * a.length)];
       for (let i = 0; i < 60 && !premierDefaut; i++) {
         const r = g.alea(), qui = auHasard(noms);
