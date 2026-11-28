@@ -9,4 +9,5 @@
 const { bilan } = require('./outils');
 
 require('./tirage')();
+require('./serveur')();
 bilan();
