@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <base target="_top">
+  <?!= include('Stylesheet'); ?>
+</head>
+
+<body>
+<div class="ciel" aria-hidden="true"></div>
+<canvas class="neige" id="neige" aria-hidden="true"></canvas>
+<canvas class="eclats" id="eclats" aria-hidden="true"></canvas>
+
+<main>
+  <header class="entete">
+    <svg class="guirlande" id="guirlande" viewBox="0 -6 480 62" aria-hidden="true">
+      <defs>
+        <filter id="lueur" x="-300%" y="-300%" width="700%" height="700%">
+          <feGaussianBlur stdDeviation="2.2" result="flou"/>
+          <feMerge><feMergeNode in="flou"/><feMergeNode in="flou"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+    </svg>
+    <p class="surtitre">Noël 2026<span class="compte" id="compte"></span></p>
+    <h1>Secret Santa</h1>
+    <p class="accroche">Chacun tire un nom en secret.</p>
+  </header>
+
+  <!-- Écran 1 : le code -->
+  <section class="panneau" id="ecran-code">
+    <h2>Ton code</h2>
+    <p class="aide">Les 4 chiffres reçus avec l'invitation.</p>
+    <input class="champ code" id="code" inputmode="numeric" maxlength="4" autocomplete="off"
+           placeholder="····" aria-label="Code à 4 chiffres">
+    <p class="erreur" id="code-erreur" role="alert"></p>
+    <button class="bouton principal" id="entrer">Entrer</button>
+  </section>
+
+  <!-- Écran 2 : la page -->
+  <div id="ecran-app" hidden style="display:grid; gap:22px;">
+    <p class="bonjour">Salut <strong id="moi"></strong> · <button class="lien" id="sortir">ce n'est pas toi ?</button></p>
+
+    <section class="revelation" id="revelation" aria-live="polite"></section>
+
+    <p class="changer" id="actions"></p>
+  </div>
+</main>
+
+<footer>
+  <p><button class="lien" id="b-admin">Super Admin</button></p>
+  <p>Fait avec <span class="coeur">♥</span> par BlueGrizzliBear</p>
+</footer>
+
+<div class="voile" id="voile" hidden>
+  <div class="fenetre" id="fenetre" role="dialog" aria-modal="true" aria-labelledby="fenetre-titre" tabindex="-1"></div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<?!= include('Boule'); ?>
+<?!= include('JavaScript'); ?>
+</body>
+</html>

@@ -1,0 +1,325 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Figtree:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400..800;1,9..144,400..800&display=swap">
+<style>
+  /* Ce que la maquette recevait de la page qui l'hébergeait : pas de marge du navigateur, les zones sûres
+     de l'écran, et un [hidden] qui cache vraiment (sans lui, .voile { display: grid } garde la fenêtre fermée
+     par-dessus la page, et elle avale tous les clics). */
+  :root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body { margin: 0; }
+  img { max-width: 100%; }
+  [hidden]:not([hidden=until-found i]) { display: none !important; }
+
+  /* Layout : une seule colonne étroite sous un ciel d'hiver bleu nuit et une guirlande.
+     Panneaux vert sapin bordés de sucre d'orge ; le paquet est le héros. */
+  :root {
+    --nuit:      #0c1d3b;
+    --nuit-f:    #050d20;
+    --nuit-c:    #1a3766;
+    --rouge:     #b3131f;
+    --rouge-f:   #6e0a12;
+    --rouge-c:   #d8262f;
+    --vert:      #0e5534;
+    --vert-f:    #093b24;
+    --vert-c:    #17774a;
+    --or:        #f2c14e;
+    --or-pale:   #fbe3a1;
+    --neige:     #fffaf2;
+    --givre:     rgba(255, 250, 242, .78);
+    --encre:     #2a1d14;
+    --trait:     rgba(242, 193, 78, .38);
+    --rayures:   repeating-linear-gradient(-45deg, var(--rouge-c) 0 9px, var(--neige) 9px 18px);
+    --display: "Fraunces", "Iowan Old Style", Georgia, serif;
+    --texte:   "Figtree", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono:    "DM Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    color-scheme: dark;
+  }
+
+  html { background: var(--nuit-f); }
+  body {
+    background: var(--nuit-f);
+    color: var(--neige);
+    font: 16px/1.5 var(--texte);
+    min-height: 100vh;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0 48px;
+  }
+
+  .ciel {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(700px 460px at 78% -8%, rgba(190, 215, 255, .26), transparent 60%),
+      radial-gradient(130% 34% at 50% 112%, rgba(225, 236, 255, .24), transparent 70%),
+      radial-gradient(circle, rgba(255, 255, 255, .08) 0 1px, transparent 1.6px) 0 0 / 31px 31px,
+      linear-gradient(180deg, var(--nuit-c) 0%, var(--nuit) 45%, var(--nuit-f) 100%);
+  }
+  canvas.neige  { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+  canvas.eclats { position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+
+  main { position: relative; z-index: 2; max-width: 480px; margin: 0 auto; display: grid; gap: 22px; }
+
+  :focus-visible { outline: 2px solid var(--or-pale); outline-offset: 3px; border-radius: 6px; }
+
+  /* ── En-tête ─────────────────────────────────────────── */
+  .entete { text-align: center; padding-block: 14px 6px; display: grid; gap: 10px; justify-items: center; }
+  .guirlande { display: block; width: 100%; height: auto; overflow: visible; margin-bottom: 14px; }
+  .ampoule { animation: scintille 2.4s ease-in-out infinite; }
+  .ampoule:nth-of-type(2n) { animation-delay: .8s; }
+  .ampoule:nth-of-type(3n) { animation-delay: 1.6s; }
+  @keyframes scintille { 50% { opacity: .3; } }
+  .ampoule:nth-of-type(5n) { animation-delay: 2.2s; }
+  .boule { transform-box: view-box; animation: balance 3.8s ease-in-out infinite; }
+  .boule:nth-of-type(2n) { animation-delay: -1.9s; }
+  @keyframes balance { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+  .surtitre {
+    margin: 0; font: 600 12px/1 var(--texte); letter-spacing: .24em; text-transform: uppercase;
+    color: var(--or);
+  }
+  h1 {
+    margin: 0; font: italic 700 clamp(46px, 14vw, 74px)/.95 var(--display);
+    letter-spacing: -.01em; text-wrap: balance;
+    text-shadow: 0 3px 0 rgba(0, 8, 30, .5);
+  }
+  h1 em { font-style: italic; color: var(--or); }
+  .accroche { margin: 0; max-width: 32ch; color: var(--givre); text-wrap: balance; }
+  .compte { color: var(--or-pale); font-variant-numeric: tabular-nums; }
+  .compte:empty { display: none; }
+
+  /* ── Panneaux ────────────────────────────────────────── */
+  .panneau {
+    position: relative; overflow: hidden;
+    background: linear-gradient(180deg, var(--vert-c) -30%, var(--vert) 35%, var(--vert-f) 100%);
+    border: 1px solid var(--trait); border-radius: 18px;
+    box-shadow: 0 18px 40px rgba(0, 5, 20, .5);
+    padding: 30px 20px 22px; display: grid; gap: 14px;
+  }
+  .panneau::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--rayures); }
+  h2 { margin: 0; font: 600 22px/1.15 var(--display); text-wrap: balance; }
+  .aide { margin: 0; color: var(--givre); font-size: 14px; }
+
+  .champ {
+    width: 100%; box-sizing: border-box; padding: 12px 14px;
+    background: rgba(0, 0, 0, .25); color: var(--neige);
+    border: 1px solid rgba(157, 186, 176, .3); border-radius: 12px;
+    font: 500 16px var(--texte);
+  }
+  .champ:focus { border-color: var(--or); outline: none; box-shadow: 0 0 0 3px rgba(231, 182, 94, .2); }
+  .champ.code {
+    text-align: center; font: 500 34px/1 var(--mono); letter-spacing: .5em; padding-left: calc(14px + .5em);
+    font-variant-numeric: tabular-nums;
+  }
+  .erreur { margin: 0; color: #ff9aa8; font-size: 14px; min-height: 1.2em; }
+
+  .bouton {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    width: 100%; padding: 14px 16px; border-radius: 12px;
+    border: 1px solid var(--trait); background: rgba(255, 255, 255, .035);
+    color: var(--neige); font: 600 15px/1.3 var(--texte); text-align: left; cursor: pointer;
+    transition: background .2s, border-color .2s, transform .1s;
+  }
+  @media (hover: hover) {   /* au doigt, :hover reste collé après un tap */
+    .bouton:hover:not(:disabled) { background: rgba(231, 182, 94, .09); border-color: rgba(231, 182, 94, .55); }
+    .bouton.danger:hover:not(:disabled) { background: #e8393f; }
+  }
+  .bouton:active:not(:disabled) { transform: translateY(1px); }
+  .bouton:disabled { opacity: .42; cursor: not-allowed; }
+  .bouton.principal {
+    justify-content: center; border: 0; color: var(--encre);
+    background: linear-gradient(180deg, var(--or-pale), var(--or));
+  }
+  .bouton.danger { justify-content: center; background: var(--rouge-c); border-color: transparent; }
+  .bouton.fantome { justify-content: center; }
+  .bouton.petit { padding: 9px 12px; font-size: 13px; justify-content: center; }
+  .lien {
+    background: none; border: 0; padding: 0; color: var(--givre); font: inherit;
+    text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+    padding-block: 13px; margin-block: -13px;   /* zone de toucher d'au moins 44 px sans changer la ligne */
+  }
+
+  /* ── Bonjour ─────────────────────────────────────────── */
+  .bonjour { margin: 0; text-align: center; color: var(--givre); }
+  .bonjour strong { color: var(--neige); }
+
+  /* ── Révélation : le paquet ──────────────────────────── */
+  .revelation { display: grid; justify-items: center; gap: 6px; padding-block: 4px; }
+  .rev-titre { margin: 0; font: italic 500 20px/1.25 var(--display); color: var(--or-pale); text-align: center; text-wrap: balance; }
+  .rev-aide { margin: 0; font-size: 13px; color: var(--givre); }
+
+  .changer { margin: 0; text-align: center; font-size: 14px; color: var(--givre); text-wrap: balance; }
+  .changer .lien { color: var(--neige); }
+
+  .cadeau {
+    position: relative; width: 176px; height: 172px; padding: 0; border: 0; background: none;
+    cursor: pointer; animation: flotte 3.4s ease-in-out infinite;
+  }
+  .cadeau .boite {
+    position: absolute; left: 16px; right: 16px; bottom: 14px; height: 104px;
+    border-radius: 4px 4px 9px 9px;
+    background:
+      linear-gradient(90deg, transparent calc(50% - 12px), var(--or) calc(50% - 12px),
+                             var(--or) calc(50% - 10px), var(--rouge-c) calc(50% - 10px),
+                             var(--rouge-c) calc(50% + 10px), var(--or) calc(50% + 10px),
+                             var(--or) calc(50% + 12px), transparent calc(50% + 12px)),
+      radial-gradient(circle, rgba(255, 250, 242, .55) 0 1.8px, transparent 2.5px) 0 0 / 16px 16px,
+      linear-gradient(180deg, var(--vert-c), var(--vert));
+    box-shadow: inset 0 -12px 20px rgba(0, 0, 0, .28), 0 20px 34px rgba(0, 0, 0, .5);
+  }
+  .cadeau .lumiere {
+    position: absolute; left: 30px; right: 30px; bottom: 100px; height: 80px; opacity: 0;
+    background: radial-gradient(closest-side, rgba(245, 223, 174, .95), rgba(231, 182, 94, 0));
+    transition: opacity .5s .15s;
+  }
+  .cadeau .couvercle {
+    position: absolute; left: 8px; right: 8px; top: 40px; height: 32px; z-index: 2;
+    border-radius: 6px;
+    background:
+      linear-gradient(90deg, transparent calc(50% - 13px), var(--or) calc(50% - 13px),
+                             var(--or) calc(50% - 11px), var(--rouge-c) calc(50% - 11px),
+                             var(--rouge-c) calc(50% + 11px), var(--or) calc(50% + 11px),
+                             var(--or) calc(50% + 13px), transparent calc(50% + 13px)),
+      linear-gradient(180deg, #2a9a60, var(--vert-c));
+    box-shadow: 0 7px 12px rgba(0, 0, 0, .32);
+    transition: transform .75s cubic-bezier(.2, .9, .3, 1.15), opacity .6s .15s;
+  }
+  .cadeau .noeud { position: absolute; left: 50%; top: -25px; width: 0; height: 0; }
+  .cadeau .noeud::before, .cadeau .noeud::after {
+    content: ""; position: absolute; top: 0; width: 30px; height: 20px;
+    border: 7px solid var(--or); border-radius: 55% 55% 45% 45%;
+  }
+  .cadeau .noeud::before { right: 0; transform: rotate(-20deg); transform-origin: right bottom; }
+  .cadeau .noeud::after  { left: 0;  transform: rotate(20deg);  transform-origin: left bottom; }
+  .cadeau .ombre {
+    position: absolute; left: 30px; right: 30px; bottom: 0; height: 14px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(0, 0, 0, .45), transparent);
+  }
+  .cadeau.secoue { animation: secoue .32s ease-in-out 2; }
+  .cadeau.ouvert { animation: none; }
+  .cadeau.ouvert .couvercle { transform: translateY(-96px) rotate(-24deg); opacity: 0; }
+  .cadeau.ouvert .lumiere { opacity: 1; }
+
+  @keyframes flotte { 50% { transform: translateY(-7px); } }
+  @keyframes secoue { 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
+
+  /* ── Le nom révélé : trois styles à comparer (panneau Démo) ── */
+  .nom-affiche { width: 100%; display: grid; justify-items: center; text-align: center; gap: 10px; }
+  .nom-prenom { margin: 0; font: italic 700 clamp(44px, 14vw, 72px)/1.08 var(--display); }
+  .nom-ligne { margin: 0; font: 600 12px/1.2 var(--texte); letter-spacing: .2em; text-transform: uppercase; color: var(--or-pale); }
+  .attente {
+    margin: 4px 0 0; max-width: 34ch; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4;
+    color: var(--givre); background: rgba(255, 250, 242, .06); border: 1px solid var(--trait);
+  }
+
+  /* Lettres d'or, à même la nuit */
+  .style-or .filet { width: 180px; height: 18px; color: var(--or); }
+  .style-or .scene { position: relative; }
+  .style-or .nom-prenom {
+    padding: 0 .14em;   /* l'italique dépasse de sa boîte : sans marge, le dégradé ampute la dernière lettre */
+    background: linear-gradient(180deg, #fff4cc 0%, #f8d97c 36%, #d9a035 66%, #f7d683 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    /* Pas de halo : sur le bleu nuit il vire au gris, et le masque de l'animation le coupe en rectangle. */
+  }
+  .etincelle { position: absolute; width: 16px; height: 16px; fill: var(--or-pale); animation: scintille 2.4s ease-in-out infinite; }
+  .etincelle:nth-child(1) { left: -4%; top: 2%; }
+  .etincelle:nth-child(2) { right: -2%; top: 18%; width: 11px; height: 11px; animation-delay: -.8s; }
+  .etincelle:nth-child(3) { right: 16%; bottom: -10%; width: 9px; height: 9px; animation-delay: -1.6s; }
+  .style-or.apparait .nom-prenom {
+    -webkit-mask: linear-gradient(90deg, #000 45%, transparent 55%) 0 0 / 250% 100% no-repeat;
+    mask: linear-gradient(90deg, #000 45%, transparent 55%) 0 0 / 250% 100% no-repeat;
+    animation: ecrit 1.2s .1s cubic-bezier(.35, .6, .25, 1) both;
+  }
+  @keyframes ecrit {
+    from { -webkit-mask-position: 100% 0; mask-position: 100% 0; transform: translateY(6px); }
+  }
+  .style-or.apparait .filet, .style-or.apparait .nom-ligne, .style-or.apparait .etincelle { animation: entree .6s .7s both; }
+
+  /* Boule de Noël en 3D (WebGL), suspendue à un fil d'or : on la fait tourner pour révéler le nom.
+     Elle ne se balance pas : seule la rotation bouge, capuchon et anneau compris. */
+  .boule-noel { position: relative; display: block; width: min(76vw, 300px); margin: 0; }
+  button.boule-noel {
+    border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; border-radius: 24px;
+    -webkit-appearance: none; appearance: none; -webkit-tap-highlight-color: transparent;
+  }
+  button.boule-noel:focus-visible { outline: 3px solid var(--or); outline-offset: 4px; }
+  .boule-toile { display: block; width: 100%; height: auto; }
+  .boule-invite {   /* posée sur la bande de l'équateur (hauteur calculée par monterGlobe) */
+    position: absolute; left: 50%; top: 66%; width: 58%; transform: translate(-50%, -50%); pointer-events: none;
+    font: 700 13px/1.3 var(--texte); letter-spacing: .14em; text-transform: uppercase; text-align: center;
+    color: var(--or-pale); text-shadow: 0 1px 0 rgba(60, 0, 8, .8), 0 0 12px rgba(60, 0, 8, .7);
+    animation: invite 2.2s ease-in-out infinite;
+  }
+  @keyframes invite { 50% { opacity: .55; } }
+
+  .entree { animation: entree .6s .3s cubic-bezier(.2, .9, .3, 1) both; }
+  @keyframes entree { from { transform: translateY(18px); opacity: 0; } }
+
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .raison { margin: 0 2px; font-size: 13px; line-height: 1.4; color: var(--givre); }
+
+  /* ── Pied ────────────────────────────────────────────── */
+  footer { position: relative; z-index: 2; max-width: 480px; margin: 28px auto 0; display: grid; gap: 8px; justify-items: center; text-align: center; font-size: 13px; color: var(--givre); }
+  footer p { margin: 0; }
+  .coeur { color: var(--rouge-c); }
+
+  /* ── Fenêtres ────────────────────────────────────────── */
+  .voile {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+    background: rgba(3, 8, 22, .74); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+             max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  }
+  .fenetre {
+    width: min(440px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box;
+    position: relative;
+    background: linear-gradient(180deg, var(--vert) 0%, var(--vert-f) 100%);
+    border: 1px solid var(--trait); border-radius: 18px;
+    padding: 32px 22px 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, .6);
+  }
+  .fenetre::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--rayures); }
+  .fenetre h3 { margin: 0 0 10px; font: 600 24px/1.15 var(--display); text-wrap: balance; }
+  .fenetre-corps { display: grid; gap: 10px; color: var(--neige); }
+  .fenetre-corps p { margin: 0; }
+  .fenetre-corps .avert { color: var(--or-pale); }
+  .rangee { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+  .rangee .bouton { flex: 1 1 150px; }
+  .champ-label { font-size: 14px; color: var(--givre); }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; }
+  .stat { padding: 6px 10px; border-radius: 10px; background: rgba(0, 0, 0, .2); font-size: 13px; color: var(--givre); }
+  .stat b { font: 500 15px var(--mono); color: var(--neige); font-variant-numeric: tabular-nums; }
+  .admin-liste { list-style: none; margin: 0; padding: 0; display: grid; }
+  .admin-liste li { border-bottom: 1px dashed rgba(157, 186, 176, .16); }
+  .admin-liste label {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto 5.4em; gap: 12px; align-items: center; min-height: 44px; box-sizing: border-box;
+    padding: 9px 6px; border-radius: 8px; font-size: 14px; cursor: pointer;
+  }
+  .admin-liste label:has(input:checked) { background: rgba(231, 182, 94, .14); }
+  .admin-liste input { width: 18px; height: 18px; margin: 0; accent-color: var(--or); }
+  .admin-liste .code { font: 500 14px var(--mono); color: var(--or-pale); font-variant-numeric: tabular-nums; }
+  .admin-liste label > span:nth-of-type(1) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .admin-liste .ok { color: var(--givre); text-align: right; }
+  .admin-liste .ko { color: #ffb3bd; text-align: right; }
+  .bloc { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--trait); }
+
+  /* ── Toast ────────────────────────────────────────────── */
+  .toast {
+    position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
+    bottom: calc(20px + env(safe-area-inset-bottom, 0px)); max-width: min(420px, calc(100vw - 32px));
+    padding: 12px 16px; border-radius: 12px; background: var(--neige); color: var(--encre);
+    font-size: 14px; box-shadow: 0 12px 30px rgba(0, 0, 0, .4);
+  }
+  @media (max-width: 360px) {   /* Galaxy Z Fold plié (280 px) : les fenêtres rendent leurs marges au contenu */
+    .voile { padding-inline: max(8px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-right, 0px)); }
+    .fenetre { padding-inline: 14px; }
+    .admin-liste label { gap: 8px; padding-inline: 2px; font-size: 13px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cadeau, .ampoule, .entree, .boule { animation: none; }
+    .cadeau .couvercle, .cadeau .lumiere { transition: none; }
+    .nom-affiche, .nom-affiche * { animation: none !important; }
+  }
+
+  .fenetre .erreur:empty { display: none; }
+  .alerte { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(216, 38, 47, .22); color: #ffd6db; font-size: 14px; }
+</style>

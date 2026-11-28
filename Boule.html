@@ -1,0 +1,583 @@
+<script>
+/* La boule de Noël en 3D. JavaScript.html s'en sert par quatre fonctions :
+     Boule.disponible()          faux sans WebGL2 : la page passe alors au paquet et aux lettres d'or
+     Boule.groupe(noms)          tous les participants : une seule taille de lettres pour tous les prénoms
+     Boule.monter(hote, nom)     pose le globe au repos, sans prénom (avant le clic) ou arrêté sur `nom`
+     Boule.tourner(bouton, o)    la rotation qui révèle o.cible (voir tournerBoule) */
+var Boule = (function () {
+  'use strict';
+
+  var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var GROUPE = [];
+  function melange(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  /* ── La boule de Noël, un vrai globe en 3D ──────────── */
+  /* WebGL2 la dessine pixel par pixel : laque rouge et reflets, décor peint qui épouse la courbure, prénoms
+     peints sur la bande de l'équateur, perles d'or en relief, capuchon cannelé et anneau qui tournent avec elle.
+     Cinq emplacements de prénom font le tour : un prénom qui passe derrière revient devant sous le prénom
+     suivant de la liste, comme le rouleau d'une machine à sous. Des dizaines de tours, puis un long freinage
+     qui s'arrête pile sur le bon prénom. Décor, cannelures, couronne et paillettes se répètent tous les 72°
+     (un emplacement) : arrêtée, la boule donne la même image quel que soit le tour. */
+  var EMPLACEMENTS = 5, TOURS = 30, DUREE_TOUR = 7000, ELAN = 0.05, ZOOM_FINAL = 1.3;
+  var TAU = 2 * Math.PI, PAS = TAU / EMPLACEMENTS, DEG = Math.PI / 180;
+  var BANDE = 13 * DEG;   // demi-hauteur de la bande des prénoms
+  // Caméra un peu au-dessus (on voit le dessus du capuchon), assez loin pour une perspective douce. En largeurs
+  // de toile : la boule a un rayon de 0,44, son centre est à 0,68 du haut, la toile fait 1,18 de haut.
+  var CAM_DIST = 7, CAM_ELEV = 9 * DEG, RAYON_L = 0.44, CENTRE_L = 0.68, HAUTEUR_L = 1.18;
+  var CAM = { oeil: [0, CAM_DIST * Math.sin(CAM_ELEV), CAM_DIST * Math.cos(CAM_ELEV)], droite: [1, 0, 0],
+              haut: [0, Math.cos(CAM_ELEV), -Math.sin(CAM_ELEV)], avant: [0, -Math.sin(CAM_ELEV), -Math.cos(CAM_ELEV)] };
+  // Pièces de la boule, en rayons de boule. Le capuchon part de là où le col de la boule a son rayon.
+  var GEO = {
+    COL_R: 0.17, COL_Y0: Math.sqrt(1 - 0.17 * 0.17), COL_Y1: 1.13, CANNELURES: 20,
+    ANN_R: 0.052, ANN_E: 0.0095, ANN_Y: 1.17, ANN_PHASE: 0.6,
+    PERLE_B: 16.9 * DEG, PERLE_R: 1.45 * DEG, PERLES: 16,
+    COUR_B0: 71 * DEG, COUR_BOUT: 3 * DEG, DOIGTS: 15, AO_B0: 62 * DEG
+  };
+
+  // Part de l'angle total parcourue à l'instant u (0 → 1) : élan bref, puis vitesse qui décroît en (1-u)².
+  function progression(u) {
+    var aire = ELAN / 2 + (1 - ELAN) / 3;
+    if (u < ELAN) return u * u / (2 * ELAN) / aire;
+    var r = (1 - u) / (1 - ELAN);
+    return (ELAN / 2 + (1 - ELAN) / 3 * (1 - r * r * r)) / aire;
+  }
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function scal(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function geometrie(L) {
+    return { f: RAYON_L * L * Math.sqrt(CAM_DIST * CAM_DIST - 1), cx: L / 2, cy: CENTRE_L * L, r: RAYON_L * L };
+  }
+  // Point de la scène → pixels CSS dans la toile de largeur L.
+  function projeter(P, L) {
+    var g = geometrie(L), q = [P[0] - CAM.oeil[0], P[1] - CAM.oeil[1], P[2] - CAM.oeil[2]], z = scal(q, CAM.avant);
+    return { x: g.cx + scal(q, CAM.droite) / z * g.f, y: g.cy - scal(q, CAM.haut) / z * g.f };
+  }
+
+  /* Le décor d'une période (72°) en projection équirectangulaire, autant de pixels par degré dans les deux
+     sens. Ce sont des masques : rouge = or, vert = givre blanc, bleu = paillettes. Le shader les éclaire. */
+  var DECOR_L = 512, DECOR_PPD = DECOR_L / (PAS / DEG), DECOR_H = Math.round(180 * DECOR_PPD);
+  function peindreDecor() {
+    var P = PAS / DEG, Q = DECOR_PPD, c = document.createElement('canvas');
+    c.width = DECOR_L; c.height = DECOR_H;
+    var x = c.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, DECOR_L, DECOR_H);
+    x.globalCompositeOperation = 'lighter';
+    var OR = 'rgb(255,0,0)', OR_P = 'rgb(255,0,255)', GIVRE = 'rgb(0,255,0)', GIVRE_P = 'rgb(0,255,120)';
+    // Un motif centré en (λ, β), dessiné en degrés vrais : l'étirement en longitude compense la projection.
+    // Il est recopié d'une période de chaque côté pour passer la couture sans être coupé.
+    function motif(l, b, dessin) {
+      for (var k = -1; k <= 1; k++) {
+        x.save(); x.translate((l + k * P) * Q, (90 - b) * Q); x.scale(Q / Math.cos(b * DEG), Q); dessin(); x.restore();
+      }
+    }
+    // Un tracé qui suit les parallèles : points en (λ, β), épaisseur en degrés.
+    function trace(points, ep, couleur, plein) {
+      for (var k = -1; k <= 1; k++) {
+        x.beginPath();
+        points.forEach(function (p, i) { var X = (p[0] + k * P) * Q, Y = (90 - p[1]) * Q; if (i) x.lineTo(X, Y); else x.moveTo(X, Y); });
+        if (plein) { x.fillStyle = couleur; x.fill(); continue; }
+        x.lineWidth = ep * Q; x.lineCap = x.lineJoin = 'round'; x.strokeStyle = couleur; x.stroke();
+      }
+    }
+    function parallele(b, ep, couleur) { x.fillStyle = couleur; x.fillRect(0, (90 - b - ep / 2) * Q, DECOR_L, ep * Q); }
+    function feston(l0, large, haut, creux) {
+      var pts = []; for (var l = l0; l <= l0 + large + 1e-9; l += 0.5) pts.push([l, haut - creux * Math.sin(Math.PI * (l - l0) / large)]);
+      return pts;
+    }
+    function point(r, couleur) { x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fillStyle = couleur; x.fill(); }
+    function etoile(r, couleur, creux) {
+      x.beginPath();
+      for (var i = 0; i < 10; i++) { var rr = i % 2 ? r * creux : r, a = i * Math.PI / 5; x.lineTo(Math.sin(a) * rr, -Math.cos(a) * rr); }
+      x.closePath(); x.fillStyle = couleur; x.fill();
+    }
+    function flocon(r, ep, couleur) {
+      x.strokeStyle = x.fillStyle = couleur; x.lineWidth = ep; x.lineCap = x.lineJoin = 'round';
+      for (var i = 0; i < 6; i++) {
+        x.save(); x.rotate(i * Math.PI / 3);
+        x.beginPath(); x.moveTo(0, -r * 0.2); x.lineTo(0, -r);
+        [[0.42, 0.3], [0.68, 0.21]].forEach(function (f) {
+          x.moveTo(-r * f[1], -r * (f[0] + f[1])); x.lineTo(0, -r * f[0]); x.lineTo(r * f[1], -r * (f[0] + f[1]));
+        });
+        x.stroke();
+        x.beginPath(); x.moveTo(0, -r - ep * 1.4); x.lineTo(ep * 1.1, -r); x.lineTo(0, -r + ep * 1.4); x.lineTo(-ep * 1.1, -r); x.fill();
+        x.restore();
+      }
+      x.beginPath();
+      for (i = 0; i < 6; i++) { var a = i * Math.PI / 3; x.lineTo(Math.sin(a) * r * 0.2, -Math.cos(a) * r * 0.2); }
+      x.closePath(); x.stroke();
+    }
+    function goutte(r, couleur) {   // une pendeloque, pointe en haut
+      x.beginPath(); x.moveTo(0, -r * 1.9);
+      x.bezierCurveTo(r * 0.4, -r * 1.15, r, -r * 0.65, r, 0); x.arc(0, 0, r, 0, Math.PI);
+      x.bezierCurveTo(-r, -r * 0.65, -r * 0.4, -r * 1.15, 0, -r * 1.9); x.fillStyle = couleur; x.fill();
+    }
+
+    // Sous le capuchon : une collerette de dentelle d'or.
+    parallele(68.5, 0.8, OR_P);
+    for (var a = 0; a < P - 1e-9; a += 9) {
+      trace(feston(a, 9, 68.5, 6.5), 0.55, OR_P);
+      motif(a + 4.5, 60.7, function () { point(0.85, OR_P); });
+      motif(a, 65.2, function () { point(0.45, GIVRE_P); });
+    }
+    // Hémisphère nord : un grand flocon de givre au-dessus de chaque prénom, une étoile d'or entre deux.
+    motif(0, 39, function () { flocon(10.5, 0.95, GIVRE_P); });
+    motif(36, 41, function () { etoile(6.2, OR_P, 0.45); });
+    [[24, 33], [48, 33], [36, 53]].forEach(function (p) { motif(p[0], p[1], function () { etoile(2.1, OR_P, 0.5); }); });
+    [[15, 51, 0.6], [57, 51, 0.6], [21, 26, 0.5], [51, 26, 0.5], [27, 47, 0.45], [45, 47, 0.45], [12, 31, 0.4], [60, 31, 0.4]]
+      .forEach(function (p) { motif(p[0], p[1], function () { point(p[2], GIVRE); }); });
+    // La bande des prénoms : deux filets d'or poli de chaque côté (les perles sont en relief, dans le shader).
+    [14.3, -14.3].forEach(function (b) { parallele(b, 0.75, OR); });
+    [19.6, -19.6].forEach(function (b) { parallele(b, 0.4, OR_P); });
+    // Hémisphère sud : guirlandes d'or en festons, perles de givre, nœuds étoilés et pendeloques.
+    for (var s = 0; s < P - 1e-9; s += 36) {
+      trace(feston(s, 36, -24.5, 11), 1.35, OR_P);
+      for (var g = s + 3; g < s + 36 - 1e-9; g += 3)
+        motif(g, -24.5 - 11 * Math.sin(Math.PI * (g - s) / 36) - 1.9, function () { point(0.42, GIVRE_P); });
+      motif(s, -24.5, function () { etoile(3.2, OR_P, 0.45); });
+      trace([[s + 18, -35.6], [s + 18, -39.6]], 0.3, OR);
+      motif(s + 18, -41.6, function () { goutte(1.6, OR_P); });
+    }
+    motif(0, -52, function () { flocon(6, 0.75, GIVRE_P); });
+    motif(36, -53, function () { etoile(3.6, OR_P, 0.45); });
+    [[18, -51, 0.5], [54, -51, 0.5]].forEach(function (p) { motif(p[0], p[1], function () { point(p[2], GIVRE); }); });
+    // Le pôle sud : un anneau et une étoile rayonnante.
+    parallele(-63, 0.7, OR_P);
+    for (var r = 0; r < P - 1e-9; r += 18) {
+      var grand = r % 36 === 0, w = grand ? 3.4 : 2.2, b0 = grand ? -66 : -70;
+      trace([[r - w, b0], [r + w, b0], [r + 0.5, -90], [r - 0.5, -90]], 0, grand ? OR_P : GIVRE_P, true);
+    }
+    [9, 27, 45, 63].forEach(function (l) { motif(l, -59.5, function () { point(0.5, GIVRE); }); });
+    return c;
+  }
+
+  /* Les prénoms, un par case : rouge = émail blanc, vert = liseré d'or, bleu = ombre portée. Une case couvre
+     un emplacement (72°) sur la hauteur de la bande, à la même échelle que le décor. */
+  var CASE_L = 512, CASE_H = Math.round(CASE_L * 2 * BANDE / PAS), CASES_PAR_RANG = 2;
+  function policeNoms(t) { return 'italic 700 ' + t + 'px ' + getComputedStyle(document.documentElement).getPropertyValue('--display').trim(); }
+  function peindreNoms(c, liste) {
+    var rangs = Math.max(1, Math.ceil(liste.length / CASES_PAR_RANG));
+    c.width = CASES_PAR_RANG * CASE_L; c.height = rangs * CASE_H;
+    var x = c.getContext('2d');
+    x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height);
+    x.globalCompositeOperation = 'lighter';
+    // Une seule taille pour tout le groupe (pas seulement cette liste) : le prénom affiché à la fin a la même
+    // taille que pendant la rotation, et le plus long tient dans 84 % de son emplacement.
+    x.font = policeNoms(100);
+    var larg = 0, haut = 0, bas = 0;
+    (GROUPE.length ? GROUPE : liste).forEach(function (n) {
+      var m = x.measureText(n);
+      larg = Math.max(larg, m.width); haut = Math.max(haut, m.actualBoundingBoxAscent); bas = Math.max(bas, m.actualBoundingBoxDescent);
+    });
+    var t = Math.min(84 * CASE_L / larg, 78 * CASE_H / (haut + bas)), base = CASE_H / 2 + (haut - bas) / 2 * t / 100;
+    x.font = policeNoms(t); x.textAlign = 'center'; x.lineJoin = 'round';
+    liste.forEach(function (n, i) {
+      var cx = (i % CASES_PAR_RANG) * CASE_L + CASE_L / 2, cy = Math.floor(i / CASES_PAR_RANG) * CASE_H + base;
+      x.save(); x.shadowColor = x.fillStyle = 'rgb(0,0,255)'; x.shadowBlur = t * 0.1; x.shadowOffsetY = t * 0.05;
+      x.fillText(n, cx, cy); x.restore();
+      x.lineWidth = t * 0.085; x.strokeStyle = 'rgb(0,255,0)'; x.strokeText(n, cx, cy);
+      x.fillStyle = 'rgb(255,0,0)'; x.fillText(n, cx, cy);
+    });
+    return rangs;
+  }
+
+  var SOMMETS = '#version 300 es\nin vec2 a;\nvoid main() { gl_Position = vec4(a, 0.0, 1.0); }';
+  function sourcePixels() {
+    var f = function (v) { return v.toFixed(7); };
+    return `#version 300 es
+precision highp float;
+uniform vec2 uTaille, uCentre;
+uniform vec3 uOeil, uDroite, uHaut, uAvant;
+uniform float uFocale, uRayon, uPhi, uFlou, uFilBas, uFilLarg;
+uniform int uEchant;
+uniform sampler2D uDecor, uNoms;
+uniform float uNomsIdx[8];
+uniform float uJmin, uCible, uCibleIdx, uZoom, uAutres, uCibleA;
+uniform vec2 uGrille;
+out vec4 sortie;
+
+const float PI = 3.14159265, TAU = 6.28318531;
+const float PAS = ${f(PAS)}, BANDE = ${f(BANDE)};
+const float COL_R = ${f(GEO.COL_R)}, COL_Y0 = ${f(GEO.COL_Y0)}, COL_Y1 = ${f(GEO.COL_Y1)}, CANNELURES = ${f(GEO.CANNELURES)};
+const float ANN_R = ${f(GEO.ANN_R)}, ANN_E = ${f(GEO.ANN_E)}, ANN_Y = ${f(GEO.ANN_Y)}, ANN_PHASE = ${f(GEO.ANN_PHASE)};
+const float PERLE_B = ${f(GEO.PERLE_B)}, PERLE_R = ${f(GEO.PERLE_R)}, PERLES = ${f(GEO.PERLES)};
+const float COUR_B0 = ${f(GEO.COUR_B0)}, COUR_BOUT = ${f(GEO.COUR_BOUT)}, DOIGTS = ${f(GEO.DOIGTS)}, AO_B0 = ${f(GEO.AO_B0)};
+const vec3 L = vec3(-0.5499, 0.6198, 0.5599);   // la lumière principale, en haut à gauche
+
+// Couleurs écrites en sRGB, calculs en lumière linéaire, réencodées une seule fois à la sortie.
+vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }
+vec3 aces(vec3 x) { return clamp(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+float hasard(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+
+// Ce que reflète la boule : une pièce chaude en bas, la nuit bleue en haut, une lueur chaude à droite.
+vec3 ciel(vec3 r) {
+  vec3 c = mix(lin(vec3(0.30, 0.17, 0.08)), lin(vec3(0.24, 0.27, 0.40)), smoothstep(-0.35, 0.6, r.y));
+  c += lin(vec3(1.0, 0.60, 0.25)) * 1.4 * pow(max(dot(r, vec3(0.9689, 0.05, -0.2422)), 0.0), 10.0);
+  return c;
+}
+
+// metal : 0 laque ou émail, 1 or. poli : 0 satiné, 1 miroir.
+vec3 eclairer(vec3 N, vec3 V, vec3 base, float metal, float poli, float ao) {
+  float ndl = max(dot(N, L), 0.0), ndv = clamp(dot(N, V), 0.0, 1.0);
+  vec3 F0 = mix(vec3(0.045), base, metal);
+  vec3 F = F0 + (1.0 - F0) * pow(1.0 - ndv, 5.0) * poli;
+  vec3 amb = mix(lin(vec3(0.22, 0.13, 0.08)), lin(vec3(0.32, 0.35, 0.46)), N.y * 0.5 + 0.5);
+  vec3 diffus = base * (1.0 - metal * 0.6) * (ndl * 1.5 + amb * 0.9);
+  vec3 reflet = F * ciel(reflect(-V, N)) * mix(0.35, 1.0, poli);
+  float n = mix(24.0, 900.0, poli * poli);
+  vec3 spec = F * pow(max(dot(N, normalize(L + V)), 0.0), n) * (n + 8.0) / 25.0 * ndl;
+  return (diffus * mix(1.0 - F, vec3(1.0), metal) + reflet + spec) * ao;
+}
+
+float perles(float l, float lat, float aa) {
+  float db = abs(lat) - PERLE_B;
+  if (abs(db) > PERLE_R * 1.5) return 0.0;
+  float dl = (fract(l / PAS * PERLES + 0.5) - 0.5) * PAS / PERLES * cos(lat);
+  return 1.0 - smoothstep(1.0 - aa, 1.0 + aa, length(vec2(dl, db)) / PERLE_R);
+}
+
+// x de -0,5 à 0,5 dans l'emplacement, y = latitude / BANDE.
+vec4 cellule(float idx, float x, float y, vec2 gx, vec2 gy) {
+  if (abs(x) > 0.5 || abs(y) > 1.0) return vec4(0.0);
+  float cx = mod(idx, uGrille.x), cy = floor(idx / uGrille.x);
+  return textureGrad(uNoms, vec2((cx + x + 0.5) / uGrille.x, (cy + 0.5 - 0.5 * y) / uGrille.y), gx, gy);
+}
+vec4 prenoms(float l, float lat, vec2 gx, vec2 gy) {
+  float s = l / PAS, jj = floor(s + 0.5), y = lat / BANDE;
+  vec2 k = vec2(1.0 / uGrille.x, PI / (2.0 * BANDE * uGrille.y)), ax = gx * k, ay = gy * k;
+  vec4 r = vec4(0.0);
+  if (uAutres > 0.0 && jj != uCible) {
+    int i = int(jj - uJmin);
+    if (i >= 0 && i < 8 && uNomsIdx[i] >= 0.0) r = cellule(uNomsIdx[i], s - jj, y, ax, ay) * uAutres;
+  }
+  if (uCibleA > 0.0) r = max(r, cellule(uCibleIdx, (s - uCible) / uZoom, y / uZoom, ax / uZoom, ay / uZoom) * uCibleA);
+  return r;
+}
+
+void sous(inout vec4 acc, vec4 c) { acc += (1.0 - acc.a) * c; }
+
+// Capuchon : un cylindre d'or cannelé posé sur le col ; ses cannelures tournent avec la boule.
+vec4 capuchon(vec3 o, vec3 d, vec3 V, float pxm, out float tc) {
+  tc = 1e9;
+  vec3 OR = lin(vec3(1.0, 0.78, 0.40));
+  float a = dot(d.xz, d.xz), bb = dot(o.xz, d.xz), cc = dot(o.xz, o.xz) - COL_R * COL_R;
+  float couvL = clamp((COL_R - length(o.xz - d.xz * bb / a)) / pxm + 0.5, 0.0, 1.0);
+  if (couvL <= 0.0) return vec4(0.0);
+  float t1 = (-bb - sqrt(max(bb * bb - a * cc, 0.0))) / a, y = o.y + d.y * t1;
+  vec3 N, P; float couv, ao = 1.0;
+  if (y > COL_Y1) {   // le disque du dessus, vu un peu d'en haut
+    float tp = (COL_Y1 - o.y) / d.y;
+    P = o + d * tp;
+    float r = length(P.xz);
+    couv = clamp((COL_R - r) / (pxm / max(abs(d.y), 0.05)) + 0.5, 0.0, 1.0) * couvL;
+    if (couv <= 0.0) return vec4(0.0);
+    vec3 rr = vec3(P.x, 0.0, P.z) / max(r, 1e-5);
+    float bord = smoothstep(COL_R - 0.03, COL_R, r), bosse = 1.0 - smoothstep(0.02, 0.045, r);
+    N = normalize(vec3(0.0, 1.0, 0.0) + rr * (bord * 1.1 + bosse * 0.5));
+    tc = tp;
+  } else {
+    couv = couvL * clamp((y - COL_Y0) / pxm + 0.5, 0.0, 1.0);
+    if (couv <= 0.0) return vec4(0.0);
+    P = o + d * t1;
+    vec3 rr = vec3(P.x, 0.0, P.z) / COL_R, tt = vec3(rr.z, 0.0, -rr.x);
+    float th = atan(P.x, P.z) - uPhi;
+    float amp = 0.55 * clamp(1.0 - uFlou * CANNELURES / TAU * 2.0, 0.0, 1.0) * smoothstep(0.05, 0.45, dot(rr, V));
+    N = normalize(rr + tt * sin(th * CANNELURES) * amp);
+    N = normalize(mix(N, normalize(rr + vec3(0.0, 1.3, 0.0)), smoothstep(COL_Y1 - 0.02, COL_Y1, P.y)));
+    ao = (0.8 + 0.2 * cos(th * CANNELURES) * amp / 0.55) * mix(0.55, 1.0, smoothstep(COL_Y0, COL_Y0 + 0.05, P.y));
+    tc = t1;
+  }
+  return vec4(aces(eclairer(N, V, OR, 1.0, 0.85, ao)) * couv, couv);
+}
+
+// Anneau : un fil d'or replié en boucle au-dessus du capuchon ; il tourne avec la boule.
+vec4 anneau(vec3 o, vec3 d, vec3 V, float pxm, out float tr) {
+  tr = 1e9;
+  vec3 oc = o - vec3(0.0, ANN_Y, 0.0);
+  float b = dot(oc, d), rb = ANN_R + ANN_E + 2.0 * pxm, h = b * b - dot(oc, oc) + rb * rb;
+  if (h < 0.0) return vec4(0.0);
+  vec3 ax = vec3(sin(ANN_PHASE + uPhi), 0.0, cos(ANN_PHASE + uPhi));
+  float t = -b - sqrt(h), tfin = -b + sqrt(h), dmin = 1e9, tmin = t;
+  for (int i = 0; i < 48; i++) {
+    vec3 p = oc + d * t;
+    float e = dot(p, ax), s = length(vec2(length(p - ax * e) - ANN_R, e)) - ANN_E;
+    if (s < dmin) { dmin = s; tmin = t; }
+    if (s < 0.0002 || t > tfin) break;
+    t += s;
+  }
+  float couv = clamp(1.0 - dmin / pxm, 0.0, 1.0);
+  if (couv <= 0.0) return vec4(0.0);
+  vec3 p = oc + d * tmin, pp = p - ax * dot(p, ax);
+  vec3 N = normalize(p - normalize(pp) * ANN_R);
+  tr = tmin;
+  return vec4(aces(eclairer(N, V, lin(vec3(1.0, 0.78, 0.40)), 1.0, 0.85, 1.0)) * couv, couv);
+}
+
+void main() {
+  vec2 px = vec2(gl_FragCoord.x, uTaille.y - gl_FragCoord.y);
+  vec2 n = vec2(px.x - uCentre.x, uCentre.y - px.y) / uFocale;
+  vec3 o = uOeil, d = normalize(uDroite * n.x + uHaut * n.y + uAvant), V = -d;
+  float pxm = length(o) / uFocale;   // un pixel, en rayons de boule, à la distance de la boule
+
+  // La boule : le point touché, ou hors d'elle le point du bord le plus proche (pour adoucir le contour).
+  float b = dot(o, d), dist = sqrt(max(dot(o, o) - b * b, 0.0));
+  float couv = clamp((1.0 - dist) / pxm + 0.5, 0.0, 1.0);
+  vec3 P = normalize(o + d * (-b - sqrt(max(1.0 - dist * dist, 0.0))));
+  float lat = asin(clamp(P.y, -1.0, 1.0)), lo = atan(P.x, P.z) - uPhi;
+  vec2 uv = vec2(lo / PAS, 0.5 - lat / PI);
+  vec2 gx = dFdx(uv), gy = dFdy(uv);   // hors de tout test : les dérivées ont besoin des pixels voisins
+
+  vec4 boule = vec4(0.0);
+  if (couv > 0.0) {
+    vec3 N = P;
+    vec3 nord = vec3(0.0, 1.0, 0.0) - N * N.y;
+    nord = dot(nord, nord) > 1e-8 ? normalize(nord) : vec3(0.0, 0.0, 1.0);
+    vec3 est = cross(nord, N);
+
+    // Flou de bougé : décor, perles et prénoms sont moyennés sur l'angle parcouru pendant l'image.
+    float pasE = uFlou / float(uEchant);
+    float bruit = uEchant > 1 ? fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) : 0.0;
+    vec2 gxd = vec2(max(abs(gx.x), pasE / PAS), gx.y);
+    vec4 dec = vec4(0.0), nom = vec4(0.0);
+    float perle = 0.0, aaP = pxm * 1.5 / PERLE_R;
+    for (int k = 0; k < 16; k++) {
+      if (k >= uEchant) break;
+      float l = lo + (float(k) + bruit) * pasE;
+      dec += textureGrad(uDecor, vec2(l / PAS, uv.y), gxd, gy);
+      perle += perles(l, lat, aaP);
+      if (abs(lat) < BANDE * uZoom) nom += prenoms(l, lat, gxd, gy);
+    }
+    float ne = float(uEchant);
+    dec /= ne; nom /= ne; perle /= ne;
+    float net = clamp(1.0 - uFlou * PERLES / PAS, 0.0, 1.0);   // le relief fin se perd dans le bougé
+
+    // Perles en relief : la normale suit chaque demi-sphère.
+    vec3 Np = N;
+    float db = (abs(lat) - PERLE_B) * sign(lat), dl = (fract(lo / PAS * PERLES + 0.5) - 0.5) * PAS / PERLES * cos(lat);
+    vec2 q = vec2(dl, db) / PERLE_R;
+    if (dot(q, q) < 1.0) Np = normalize(mix(N, N * sqrt(1.0 - dot(q, q)) + est * q.x + nord * q.y, net));
+
+    // Couronne : les griffes du capuchon, posées sur le haut de la boule.
+    float cour = 0.0; vec3 Nc = N;
+    if (lat > COUR_B0) {
+      float f = fract(lo / TAU * DOIGTS + 0.5) - 0.5;
+      float w = 0.34 * sqrt(clamp((lat - COUR_B0) / COUR_BOUT, 0.0, 1.0));
+      float aaF = pxm / (TAU / DOIGTS * cos(lat)) * 1.5, floueD = clamp(uFlou * DOIGTS / TAU * 2.0, 0.0, 1.0);
+      cour = mix(1.0 - smoothstep(w - aaF, w + aaF, abs(f)), 2.0 * w, floueD);
+      Nc = normalize(N + est * clamp(f / max(w, 0.04), -1.0, 1.0) * 0.55 * (1.0 - floueD) + nord * 0.25);
+    }
+
+    // Paillettes : chaque grain a sa facette, qui renvoie la lumière quand la rotation l'y présente.
+    vec2 cel = floor(vec2(fract(lo / PAS) * 120.0, uv.y * 300.0));
+    vec3 Ng = normalize(N + (est * (hasard(cel) - 0.5) + nord * (hasard(cel + 17.0) - 0.5)) * 0.8);
+    float eclat = pow(max(dot(reflect(-V, Ng), L), 0.0), 60.0) * step(0.5, hasard(cel + 41.0)) * 9.0 * net;
+
+    float ao = 1.0 - 0.6 * smoothstep(AO_B0, COUR_B0 + COUR_BOUT * 3.0, lat);
+    vec3 ROUGE = lin(vec3(0.80, 0.05, 0.09)), OR = lin(vec3(1.0, 0.78, 0.40)), NEIGE = lin(vec3(0.97, 0.97, 1.0));
+    float pail = clamp(dec.b, 0.0, 1.0);
+    vec3 col = eclairer(N, V, ROUGE, 0.0, 1.0, ao);
+    col *= 1.0 - 0.6 * nom.b;
+    if (dec.g > 0.0) col = mix(col, eclairer(N, V, NEIGE, 0.0, 0.15, ao) + eclat * 0.35 * pail, dec.g);
+    if (dec.r > 0.0) col = mix(col, eclairer(N, V, OR, 1.0, mix(0.9, 0.35, pail), ao) + OR * eclat * pail, dec.r);
+    if (perle > 0.0) col = mix(col, eclairer(Np, V, OR, 1.0, 0.95, ao), perle);
+    if (nom.g > 0.0) col = mix(col, eclairer(N, V, OR, 1.0, 0.85, ao), nom.g);
+    if (nom.r > 0.0) col = mix(col, eclairer(N, V, NEIGE, 0.0, 0.75, ao), nom.r);
+    if (cour > 0.0) col = mix(col, eclairer(Nc, V, OR, 1.0, 0.8, 0.75 + 0.25 * ao), cour);
+    boule = vec4(aces(col) * couv, couv);
+  }
+
+  // Le fil, du haut de la toile jusqu'à l'anneau.
+  float fil = clamp(uFilLarg * 0.5 - abs(px.x - uCentre.x) + 0.5, 0.0, 1.0) * step(px.y, uFilBas) * smoothstep(0.0, uFilBas * 0.7, px.y);
+  // Une ombre douce sous la boule, pour la détacher du fond.
+  float om = 0.4 * (1.0 - smoothstep(0.75, 1.2, length(px - uCentre - vec2(0.03, 0.15) * uRayon) / uRayon));
+
+  float tc, tr;
+  vec4 cap = capuchon(o, d, V, pxm, tc), ann = anneau(o, d, V, pxm, tr), acc = vec4(0.0);
+  sous(acc, vec4(aces(lin(vec3(0.95, 0.80, 0.45))) * fil, fil));
+  if (tr < tc) { sous(acc, ann); sous(acc, cap); } else { sous(acc, cap); sous(acc, ann); }
+  sous(acc, boule);
+  sous(acc, vec4(0.0, 0.0, 0.0, om));
+  sortie = vec4(acc.a > 0.0 ? pow(acc.rgb / acc.a, vec3(1.0 / 2.2)) * acc.a : vec3(0.0), acc.a);
+}`;
+  }
+
+  /* Un seul globe pour toute la page, déplacé d'un rendu à l'autre : le nombre de contextes WebGL est limité. */
+  var globe = (function () {
+    var g = null, refus = false;
+    return function () {
+      if (g || refus) return g;
+      var toile = document.createElement('canvas');
+      var gl = toile.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
+      if (!gl) { refus = true; console.warn('WebGL2 indisponible : la révélation passe par le paquet et les lettres d’or.'); return null; }
+      g = creerGlobe(toile, gl);
+      return g;
+    };
+  })();
+
+  function creerGlobe(toile, gl) {
+    toile.className = 'boule-toile';
+    toile.setAttribute('aria-hidden', 'true');
+    toile.style.aspectRatio = '1 / ' + HAUTEUR_L;
+    var decor = peindreDecor(), atlas = document.createElement('canvas'), liste = null, cleNoms = '', rangs = 1;
+    var U = {}, texNoms = null;
+    var e = { phi: 0, flou: 0, cible: 0, cibleIdx: 0, zoom: 1, autres: 0, cibleA: 0 };
+    var g = { toile: toile, etat: e, jeton: 0, noms: noms, dessiner: dessiner,
+              liste: function () { return liste || []; },
+              projeter: function (P) { return projeter(P, toile.clientWidth); } };
+
+    function shader(type, src) {
+      var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('Shader de la boule : ' + gl.getShaderInfoLog(s));
+      return s;
+    }
+    function texture(unite, source, repete) {
+      gl.activeTexture(gl.TEXTURE0 + unite);
+      var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);   // des masques, pas des couleurs
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, repete ? gl.REPEAT : gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      var an = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (an) gl.texParameterf(gl.TEXTURE_2D, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      return t;
+    }
+    function initialiser() {
+      var prog = gl.createProgram();
+      gl.attachShader(prog, shader(gl.VERTEX_SHADER, SOMMETS));
+      gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, sourcePixels()));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('Programme de la boule : ' + gl.getProgramInfoLog(prog));
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);   // un triangle couvre la toile
+      var a = gl.getAttribLocation(prog, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+      ['uTaille', 'uCentre', 'uOeil', 'uDroite', 'uHaut', 'uAvant', 'uFocale', 'uRayon', 'uPhi', 'uFlou', 'uFilBas', 'uFilLarg',
+       'uEchant', 'uDecor', 'uNoms', 'uNomsIdx', 'uJmin', 'uCible', 'uCibleIdx', 'uZoom', 'uAutres', 'uCibleA', 'uGrille']
+        .forEach(function (n) { U[n] = gl.getUniformLocation(prog, n); });
+      texture(0, decor, true);
+      var vide = document.createElement('canvas'); vide.width = vide.height = 1;
+      texNoms = texture(1, vide, false);
+      gl.uniform1i(U.uDecor, 0); gl.uniform1i(U.uNoms, 1);
+    }
+    function noms(l) {
+      var cle = GROUPE.join('\n') + '\n\n' + l.join('\n');   // la taille des lettres dépend aussi du groupe
+      if (liste && cleNoms === cle) return;
+      liste = l.slice(); cleNoms = cle;
+      rangs = peindreNoms(atlas, liste);
+      gl.deleteTexture(texNoms); texNoms = texture(1, atlas, false);
+      var police = policeNoms(100);
+      if (!document.fonts.check(police)) document.fonts.load(police).then(function () { var l2 = liste; liste = null; noms(l2); dessiner(); });
+    }
+    function dessiner() {
+      if (gl.isContextLost()) return;
+      var W = toile.clientWidth, H = toile.clientHeight;
+      if (!W || !H) return;
+      var k = Math.min(window.devicePixelRatio || 1, 2), lw = Math.round(W * k), lh = Math.round(H * k);
+      if (toile.width !== lw || toile.height !== lh) { toile.width = lw; toile.height = lh; }
+      var s = lw / W, G = geometrie(W), fil = projeter([0, GEO.ANN_Y + GEO.ANN_R, 0], W);
+      gl.viewport(0, 0, lw, lh);
+      gl.uniform2f(U.uTaille, lw, lh); gl.uniform2f(U.uCentre, G.cx * s, G.cy * s);
+      gl.uniform1f(U.uFocale, G.f * s); gl.uniform1f(U.uRayon, G.r * s);
+      gl.uniform3fv(U.uOeil, CAM.oeil); gl.uniform3fv(U.uDroite, CAM.droite); gl.uniform3fv(U.uHaut, CAM.haut); gl.uniform3fv(U.uAvant, CAM.avant);
+      gl.uniform1f(U.uFilBas, fil.y * s); gl.uniform1f(U.uFilLarg, 1.4 * s);
+      gl.uniform1f(U.uPhi, e.phi); gl.uniform1f(U.uFlou, e.flou);
+      gl.uniform1i(U.uEchant, Math.max(1, Math.min(16, Math.ceil(e.flou * G.r * s / 2.5))));
+      // Les prénoms des emplacements visibles (et de ceux que le flou va chercher derrière le bord gauche).
+      var jmin = Math.ceil((-Math.PI / 2 - e.phi) / PAS) - 2, idx = [];
+      for (var i = 0; i < 8; i++) idx.push(liste && liste.length ? mod(jmin + i, liste.length) : -1);
+      gl.uniform1fv(U.uNomsIdx, idx); gl.uniform1f(U.uJmin, jmin);
+      gl.uniform1f(U.uCible, e.cible); gl.uniform1f(U.uCibleIdx, e.cibleIdx); gl.uniform1f(U.uZoom, e.zoom);
+      gl.uniform1f(U.uAutres, e.autres); gl.uniform1f(U.uCibleA, e.cibleA);
+      gl.uniform2f(U.uGrille, CASES_PAR_RANG, rangs);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    initialiser();
+    toile.addEventListener('webglcontextlost', function (ev) { ev.preventDefault(); });
+    toile.addEventListener('webglcontextrestored', function () { var l = liste; liste = null; initialiser(); if (l) noms(l); dessiner(); });
+    new ResizeObserver(dessiner).observe(toile);
+    return g;
+  }
+
+  // Pose le globe dans son support et le dessine au repos : sans prénom (avant le clic) ou arrêté sur `nom`,
+  // dans l'orientation où la dernière rotation l'a laissé.
+  function monterGlobe(hote, nom) {
+    var g = globe(), e = g.etat;
+    g.jeton++;   // une rotation en cours s'arrête
+    hote.insertBefore(g.toile, hote.firstChild);
+    e.flou = 0; e.autres = 0; e.cible = -Math.round(e.phi / PAS);
+    e.zoom = nom ? ZOOM_FINAL : 1; e.cibleA = nom ? 1 : 0;
+    if (nom) {
+      var i = g.liste().indexOf(nom);
+      if (i < 0) { g.noms([nom]); i = 0; }
+      e.cibleIdx = i;
+    }
+    g.dessiner();
+    var invite = hote.querySelector('.boule-invite');
+    if (invite) invite.style.top = (g.projeter([0, 0, 1]).y / g.toile.clientHeight * 100).toFixed(2) + '%';
+  }
+
+  function rebond(a) { var c = 1.7; return 1 + (c + 1) * Math.pow(a - 1, 3) + c * Math.pow(a - 1, 2); }
+
+  // o : { noms (le rouleau), cible (le prénom où s'arrêter), eclat(x, y), fini() }
+  function tournerBoule(btn, o) {
+    if (!btn || btn.dataset.tourne) return;
+    btn.dataset.tourne = '1';
+    btn.setAttribute('aria-busy', 'true');
+    var invite = btn.querySelector('.boule-invite');
+    if (invite) invite.remove();   // l'invitation disparaît dès le clic
+    if (reduit) { o.fini(); return; }
+    var g = globe(), e = g.etat, jeton = ++g.jeton, cible = o.cible;
+    var noms = melange(o.noms.slice()), N = noms.length;
+    // Sans le prénom cherché dans le rouleau, la boule chercherait son arrêt sans fin.
+    if (noms.indexOf(cible) < 0) throw new Error('La boule doit s\'arrêter sur « ' + cible + ' », absent du rouleau.');
+    g.noms(noms);
+    // Arrivée : au moins TOURS tours depuis l'orientation de départ, le prénom cherché exactement de face.
+    var phi0 = e.phi, j = -TOURS * EMPLACEMENTS - Math.round(phi0 / PAS);
+    while (mod(j, N) !== noms.indexOf(cible)) j--;
+    var fin = -j * PAS, debut = performance.now();
+    btn.dataset.tours = ((fin - phi0) / TAU).toFixed(1);
+    e.cible = j; e.cibleIdx = noms.indexOf(cible); e.zoom = 1; e.autres = e.cibleA = 0; e.flou = 0;
+
+    function image(t) {
+      if (jeton !== g.jeton) return;
+      var u = Math.min(1, Math.max(0, (t - debut) / DUREE_TOUR)), phi = phi0 + (fin - phi0) * progression(u);
+      e.flou = Math.min(PAS, (phi - e.phi) * 0.6);   // l'angle parcouru pendant l'image (obturateur à 216°)
+      e.phi = phi;
+      e.autres = e.cibleA = Math.min(1, Math.max(0, (t - debut) / 250));
+      g.dessiner();
+      if (u < 1) requestAnimationFrame(image); else arreter(t);
+    }
+    function arreter(t0) {
+      // Les autres prénoms s'effacent, le bon grandit un peu ; un éclat part de lui.
+      e.flou = 0; e.phi = fin;
+      var r = g.toile.getBoundingClientRect(), p = g.projeter([0, 0, 1]);
+      setTimeout(function () { if (jeton === g.jeton) o.eclat(r.left + p.x, r.top + p.y); }, 200);
+      (function fondu(t) {
+        if (jeton !== g.jeton) return;
+        var a = Math.min(1, Math.max(0, (t - t0) / 700));
+        e.autres = 1 - a * a * (3 - 2 * a); e.zoom = 1 + (ZOOM_FINAL - 1) * rebond(a);
+        if (a === 1) {   // même orientation, ramenée au premier tour : l'image du repos à l'identique
+          var k = mod(-j, EMPLACEMENTS);
+          e.phi = k * PAS; e.cible = -k; e.autres = 0; e.zoom = ZOOM_FINAL;
+        }
+        g.dessiner();
+        if (a < 1) requestAnimationFrame(fondu); else setTimeout(function () { if (jeton === g.jeton) o.fini(); }, 350);
+      })(t0);
+    }
+    requestAnimationFrame(image);
+  }
+
+
+  return {
+    disponible: function () { return !!globe(); },
+    groupe: function (noms) { GROUPE = noms.slice(); },
+    monter: monterGlobe,
+    tourner: tournerBoule
+  };
+})();
+</script>

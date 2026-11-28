@@ -1,0 +1,494 @@
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var JOUR_J = new Date(2026, 11, 25);   // l'échange des cadeaux : le compte à rebours y mène
+
+  var hasard = function (n) { return Math.floor(Math.random() * n); };
+  var pioche = function (a) { return a[hasard(a.length)]; };
+  function echap(s) {
+    return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; });
+  }
+
+  /* ── L'état ─────────────────────────────────────────────
+     S est la dernière réponse du serveur (voir vue_ dans Code.gs), plus
+     `apparait` : le nom vient d'être révélé, on joue son entrée. */
+  var code = null, S = null, mdpAdmin = '';
+
+  /* ── Le serveur ─────────────────────────────────────── */
+  // ok(r) si le serveur a dit oui ; sinon ko(message), un toast par défaut.
+  function appel(fn, req, ok, ko) {
+    var echec = ko || toast;
+    google.script.run
+      .withSuccessHandler(function (r) { if (r && r.ok) ok(r); else echec(r && r.error ? r.error : 'Réponse vide du serveur.'); })
+      .withFailureHandler(function (e) { console.error(e); echec('Le serveur ne répond pas. Réessaie dans un instant.'); })
+      [fn](req);
+  }
+
+  // Le code survit à un rafraîchissement de l'onglet, pas à sa fermeture.
+  var SESSION = 'noel-code';
+  function garderCode(c) { try { if (c) sessionStorage.setItem(SESSION, c); else sessionStorage.removeItem(SESSION); } catch (e) {} }
+  function codeGarde() { try { return sessionStorage.getItem(SESSION); } catch (e) { return null; } }
+
+  function recevoir(r) {
+    S = r;
+    S.apparait = false;
+    Boule.groupe(r.noms.concat([r.nom]));
+  }
+
+  /* ── Rendu ──────────────────────────────────────────── */
+  var PAQUET = '<span class="lumiere"></span><span class="boite"></span>' +
+    '<span class="couvercle"><span class="noeud"></span></span><span class="ombre"></span>';
+
+  function render() {
+    var connecte = !!S;
+    $('ecran-code').hidden = connecte;
+    $('ecran-app').hidden = !connecte;
+    $('ecran-app').style.display = connecte ? 'grid' : 'none';
+    if (!connecte) return;
+    $('moi').textContent = S.nom;
+    // Tant que le nom n'est pas révélé, rien d'autre que la révélation.
+    var l = $('actions');
+    l.hidden = S.aDevoiler;
+    l.classList.remove('entree');
+    if (S.apparait) { void l.offsetWidth; l.classList.add('entree'); }
+    renderRevelation();
+    renderActions();
+  }
+
+  var TITRES_PAQUET = {
+    'premier':    'Ton nom t’attend dans ce paquet',
+    'changement': 'Ta nouvelle personne est dans le paquet',
+    'échange':    'Échange fait ! Ta nouvelle personne t’attend',
+    'remélangé':  'Les lutins ont tout remélangé. Nouveau paquet !'
+  };
+  var LIGNES_NOM = {
+    'premier':    '',   // au premier tirage, le prénom se suffit à lui-même
+    'changement': 'Ta nouvelle personne',
+    'échange':    'Après l’échange, tu gâtes',
+    'remélangé':  'Après le remélange, tu gâtes'
+  };
+
+  var STYLE_NOM = 'boule';   // 'boule' (la boule qui tourne) ou 'or' (le paquet, puis lettres d'or)
+  var FILET = '<svg class="filet" viewBox="0 0 180 18" aria-hidden="true">' +
+    '<path d="M8 9H72M108 9H172" stroke="currentColor" stroke-width="1" opacity=".7"/>' +
+    '<circle cx="78" cy="9" r="1.6" fill="currentColor"/><circle cx="102" cy="9" r="1.6" fill="currentColor"/>' +
+    '<path d="M90 1L92.4 6.6 98 9 92.4 11.4 90 17 87.6 11.4 82 9 87.6 6.6Z" fill="currentColor"/></svg>';
+  var ETINCELLE = '<svg class="etincelle" viewBox="-8 -8 16 16" aria-hidden="true"><path d="M0-8L1.6-1.6 8 0 1.6 1.6 0 8-1.6 1.6-8 0-1.6-1.6Z"/></svg>';
+  var STYLES_NOM = {
+    or: function (ligne, nom) {
+      return (ligne ? '<p class="nom-ligne">' + ligne + '…</p>' : '') + FILET +
+        '<div class="scene">' + ETINCELLE + ETINCELLE + ETINCELLE + '<p class="nom-prenom">' + nom + '</p></div>';
+    },
+    boule: function (ligne, nom) {   // le prénom est peint sur le globe (monterGlobe) ; le texte sert aux lecteurs d'écran
+      return (ligne ? '<p class="nom-ligne">' + ligne + '…</p>' : '') + '<div class="boule-noel"><p class="nom-prenom vh">' + nom + '</p></div>';
+    }
+  };
+
+  function renderRevelation() {
+    var zone = $('revelation');
+    var p = echap(S.personne);
+    // Sans WebGL2, pas de globe : la révélation passe par le paquet et les lettres d'or.
+    var style = STYLE_NOM === 'boule' && !Boule.disponible() ? 'or' : STYLE_NOM;
+    if (S.aDevoiler && style === 'boule') {
+      var ligne = LIGNES_NOM[S.pourquoi];
+      zone.innerHTML = '<div class="nom-affiche style-boule">' + (ligne ? '<p class="nom-ligne">' + ligne + '…</p>' : '') +
+        '<button class="boule-noel" type="button" id="boule" aria-label="Faire tourner la boule pour révéler ton secret santa">' +
+        '<span class="boule-invite">Cliquer pour révéler</span></button></div>';
+      Boule.monter($('boule'), null);
+      $('boule').addEventListener('click', function () {
+        Boule.tourner(this, { noms: S.noms, cible: S.personne, eclat: eclat, fini: finirRevelation });
+      });
+      return;
+    }
+    if (S.aDevoiler) {
+      zone.innerHTML = '<p class="rev-titre">' + TITRES_PAQUET[S.pourquoi] + '</p>' +
+        '<button class="cadeau" id="cadeau" aria-label="Ouvrir le paquet">' + PAQUET + '</button>' +
+        '<p class="rev-aide">Touche le paquet pour l’ouvrir</p>';
+      $('cadeau').addEventListener('click', ouvrirPaquet);
+      return;
+    }
+    var dessin = STYLES_NOM[style];
+    if (!dessin) throw new Error('Style de nom inconnu : ' + style);
+    zone.innerHTML =
+      '<div class="nom-affiche style-' + style + (S.apparait ? ' apparait' : '') + '">' +
+        dessin(LIGNES_NOM[S.pourquoi], p) +
+        (S.attente ? '<p class="attente">En attente d’un échange. ' + p +
+                     ' reste ta personne tant que personne d’autre ne change.</p>' : '') +
+      '</div>';
+    if (style === 'boule') Boule.monter(zone.querySelector('.boule-noel'), S.personne);
+    S.apparait = false;
+  }
+
+  function renderActions() {
+    var l = $('actions');
+    if (S.attente) { l.textContent = 'Changement demandé : en attente d’un échange.'; return; }
+    if (S.aChange) { l.textContent = 'Tu as déjà utilisé ton changement.'; return; }
+    l.innerHTML = 'Envie d’un autre nom ? <button class="lien" id="b-changer">Changer de secret santa</button> (une seule fois)';
+    $('b-changer').addEventListener('click', demanderChanger);
+  }
+
+  /* ── La révélation ──────────────────────────────────── */
+  /* ── Le paquet ──────────────────────────────────────── */
+  function ouvrirPaquet() {
+    var box = $('cadeau');
+    if (!box || box.classList.contains('ouvert')) return;
+    if (reduit) { finirPaquet(); return; }
+    box.classList.add('secoue');
+    setTimeout(function () {
+      box.classList.remove('secoue');
+      box.classList.add('ouvert');
+      var r = box.getBoundingClientRect();
+      eclat(r.left + r.width / 2, r.top + r.height * 0.42);
+    }, 650);
+    setTimeout(finirRevelation, 1350);
+  }
+
+  // Fin de la révélation, par la boule ou le paquet : on montre le nom, et le serveur note qu'il a été vu.
+  function finirRevelation() {
+    S.aDevoiler = false;
+    S.apparait = !reduit;
+    render();
+    appel('vu', { code: code }, function () {}, function (m) { console.warn('Révélation non notée : ' + m); });
+  }
+
+  function versPaquet() {
+    $('revelation').scrollIntoView({ behavior: reduit ? 'auto' : 'smooth', block: 'center' });
+  }
+
+  /* ── Changer de secret santa ────────────────────────── */
+  var SI_CHANGE = {
+    chapeau: function (p) { return '<p><strong>' + p + '</strong> retourne dans le chapeau et tu tires un autre nom.</p>'; },
+    echange: function (p) {
+      return '<p>Tout le monde a déjà tiré, mais quelqu’un attend un échange : tu lui donnes <strong>' + p +
+             '</strong> et tu prends sa personne.</p>';
+    },
+    attente: function (p) {
+      return '<p>Tout le monde a déjà tiré. Tu entres dans la file d’attente : <strong>' + p +
+             '</strong> reste ta personne jusqu’à ce que quelqu’un d’autre change aussi. Vous échangerez alors.</p>';
+    }
+  };
+
+  function demanderChanger() {
+    var p = echap(S.personne), texte = SI_CHANGE[S.siChange];
+    if (!texte) { toast('Tu ne peux plus changer.'); return; }
+    ouvrirFenetre('Changer de secret santa ?', texte(p) +
+      '<p class="avert">Tu ne peux changer qu’une seule fois. Pas de retour en arrière.</p>', [
+      { label: 'Garder ' + S.personne, genre: 'fantome' },
+      { label: 'Changer', genre: 'danger', action: changer }
+    ]);
+  }
+
+  function changer() {
+    var avant = S.personne;
+    appel('changer', { code: code }, function (r) {
+      recevoir(r);
+      render();
+      if (r.resultat === 'attente') toast('Tu es dans la file d’attente. ' + avant + ' reste ta personne pour l’instant.');
+      else versPaquet();
+    });
+  }
+
+  /* ── Super Admin ────────────────────────────────────── */
+  var STATUTS = { attente: ['ko', 'en attente'], ouvert: ['ok', 'a ouvert'], jamais: ['ko', 'pas encore'] };
+
+  function ouvrirAdmin() {
+    if (mdpAdmin) { appel('adminEtat', { motDePasse: mdpAdmin }, afficherAdmin, function (m) { mdpAdmin = ''; toast(m); }); return; }
+    ouvrirFenetre('Super Admin',
+      '<p class="raison">Le mot de passe défini dans le classeur (menu 🎄 Noël).</p>' +
+      '<input class="champ" id="admin-mdp" type="password" autocomplete="current-password" aria-label="Mot de passe Super Admin">' +
+      '<p class="erreur" id="admin-erreur" role="alert"></p>', [
+      { label: 'Fermer', genre: 'fantome' },
+      { label: 'Ouvrir', genre: 'principal', garder: true, action: connexionAdmin }
+    ]);
+    $('admin-mdp').addEventListener('keydown', function (e) { if (e.key === 'Enter') connexionAdmin(); });
+    $('admin-mdp').focus();
+  }
+
+  function connexionAdmin() {
+    var mdp = $('admin-mdp').value;
+    $('admin-erreur').textContent = '';
+    appel('adminEtat', { motDePasse: mdp }, function (r) { mdpAdmin = mdp; afficherAdmin(r); },
+          function (m) { if ($('admin-erreur')) $('admin-erreur').textContent = m; });
+  }
+
+  function afficherAdmin(r) {
+    var lignes = r.participants.map(function (x) {
+      var st = STATUTS[x.statut];
+      return '<li><label><input type="checkbox" value="' + echap(x.nom) + '"><span>' + echap(x.nom) + '</span>' +
+             '<span class="code">' + echap(x.code || '—') + '</span><span class="' + st[0] + '">' + st[1] + '</span></label></li>';
+    }).join('');
+    ouvrirFenetre('Super Admin',
+      (r.alerte ? '<p class="alerte" role="alert">' + echap(r.alerte) + '</p>' : '') +
+      '<div class="stats">' +
+        '<span class="stat"><b>' + r.tires + '/' + r.total + '</b> ont tiré</span>' +
+        '<span class="stat"><b>' + r.enAttente + '</b> en attente</span>' +
+      '</div>' +
+      '<p class="raison">Tu vois les codes et qui a ouvert la page. Jamais qui gâte qui.</p>' +
+      '<div class="bloc">' +
+        '<p class="champ-label">Coche au moins ' + r.groupeMin + ' personnes pour les remélanger entre elles.</p>' +
+        '<ul class="admin-liste" id="admin-liste">' + lignes + '</ul>' +
+        '<button class="bouton principal" id="admin-groupe" disabled>Remélanger la sélection</button>' +
+        '<p class="raison">Leurs personnes sont redistribuées entre elles : personne ne retombe sur la même, ni sur soi. Les autres ne bougent pas. Chacune peut de nouveau changer une fois, et découvre son nom à sa prochaine visite.</p>' +
+      '</div>' +
+      '<div class="bloc">' +
+        '<button class="bouton danger" id="admin-tout">Tout réinitialiser</button>' +
+        '<p class="raison">Efface tous les tirages et les changements. Chacun retire au prochain passage.</p>' +
+      '</div>', [
+      { label: 'Fermer', genre: 'fantome' }
+    ]);
+
+    var coches = function () {
+      return [].map.call(document.querySelectorAll('#admin-liste input:checked'), function (c) { return c.value; });
+    };
+    $('admin-liste').addEventListener('change', function () {
+      var n = coches().length;
+      $('admin-groupe').disabled = n < r.groupeMin;
+      $('admin-groupe').textContent = n < r.groupeMin ? 'Remélanger la sélection' : 'Remélanger ces ' + n + ' personnes';
+    });
+    $('admin-groupe').addEventListener('click', function () {
+      var groupe = coches(), bouton = this;
+      bouton.disabled = true;
+      appel('adminRemelanger', { motDePasse: mdpAdmin, noms: groupe }, function (rep) {
+        fermerFenetre();
+        toast(rep.message);
+        if (S && groupe.indexOf(S.nom) !== -1) rafraichir(true);
+      }, function (m) { bouton.disabled = false; toast(m); });
+    });
+
+    var arme = false;
+    $('admin-tout').addEventListener('click', function () {
+      if (!arme) { arme = true; this.textContent = 'Confirmer : tout effacer'; return; }
+      this.disabled = true;
+      appel('adminToutReinitialiser', { motDePasse: mdpAdmin }, function (rep) {
+        fermerFenetre();
+        toast(rep.message);
+        if (S) rafraichir(true);
+      });
+    });
+  }
+
+  /* ── Fenêtre, toast ─────────────────────────────────── */
+  /* ── Fenêtre, toast ─────────────────────────────────── */
+  var focusAvant = null;
+  function ouvrirFenetre(titre, corps, actions) {
+    if ($('voile').hidden) focusAvant = document.activeElement;
+    var f = $('fenetre');
+    f.innerHTML = '<h3 id="fenetre-titre">' + titre + '</h3><div class="fenetre-corps">' + corps + '</div><div class="rangee"></div>';
+    var rangee = f.querySelector('.rangee');
+    actions.forEach(function (a) {
+      var b = document.createElement('button');
+      b.className = 'bouton ' + (a.genre || '');
+      b.textContent = a.label;
+      b.addEventListener('click', function () { if (!a.garder) fermerFenetre(); if (a.action) a.action(); });
+      rangee.appendChild(b);
+    });
+    $('voile').hidden = false;
+    var boutons = rangee.querySelectorAll('.bouton');
+    (boutons[boutons.length - 1] || f).focus();
+  }
+  function fermerFenetre() {
+    $('voile').hidden = true;
+    if (focusAvant && document.contains(focusAvant)) focusAvant.focus();
+  }
+  $('voile').addEventListener('click', function (e) { if (e.target === this) fermerFenetre(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('voile').hidden) fermerFenetre(); });
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.minuteur);
+    toast.minuteur = setTimeout(function () { t.hidden = true; }, 4200);
+  }
+
+  /* ── Compte à rebours ───────────────────────────────── */
+  function compte() {
+    var auj = new Date();
+    var jour = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate());
+    var j = Math.round((JOUR_J - jour) / 86400000);
+    $('compte').textContent = j > 0 ? ' · J-' + j : j === 0 ? ' · C’est aujourd’hui' : '';
+  }
+
+  /* ── Neige et éclats ────────────────────────────────── */
+  /* ── Neige et éclats ────────────────────────────────── */
+  var fond = $('neige'), haut = $('eclats');
+  var cf = fond.getContext('2d'), ch = haut.getContext('2d');
+  var W = 0, H = 0, flocons = [], eclats = [];
+
+  function taille() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;   // pixels CSS
+    [fond, haut].forEach(function (c) {
+      c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+      c.style.width = W + 'px'; c.style.height = H + 'px';
+      c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+    });
+    var n = Math.max(30, Math.min(110, Math.round(W * H / 12000)));
+    flocons = [];
+    for (var i = 0; i < n; i++) {
+      flocons.push({ x: Math.random() * W, y: Math.random() * H, r: 0.7 + Math.random() * 2.1,
+                     v: 0.25 + Math.random() * 0.8, p: Math.random() * 6.28, a: 0.25 + Math.random() * 0.55 });
+    }
+    if (reduit) dessinerFlocons();
+  }
+
+  function dessinerFlocons() {
+    cf.clearRect(0, 0, W, H);
+    cf.fillStyle = '#f6f1e7';
+    flocons.forEach(function (f) {
+      cf.globalAlpha = f.a; cf.beginPath(); cf.arc(f.x, f.y, f.r, 0, 6.283); cf.fill();
+    });
+    cf.globalAlpha = 1;
+  }
+
+  function eclat(x, y) {
+    if (reduit) return;
+    var couleurs = ['#f2c14e', '#fbe3a1', '#fffaf2', '#3fd17a', '#d8262f'];
+    for (var i = 0; i < 90; i++) {
+      var ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.3, v = 2.5 + Math.random() * 6;
+      var vie = 60 + hasard(50);
+      eclats.push({ x: x, y: y, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, r: 1.2 + Math.random() * 2.6,
+                    c: pioche(couleurs), vie: vie, max: vie, etoile: Math.random() < 0.3 });
+    }
+  }
+
+  function boucle(t) {
+    flocons.forEach(function (f) {
+      f.y += f.v; f.x += Math.sin(t / 1600 + f.p) * 0.35;
+      if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+    });
+    dessinerFlocons();
+
+    ch.clearRect(0, 0, W, H);
+    eclats = eclats.filter(function (e) { return e.vie > 0; });
+    eclats.forEach(function (e) {
+      e.vy += 0.14; e.vx *= 0.985; e.x += e.vx; e.y += e.vy; e.vie -= 1;
+      ch.globalAlpha = Math.max(0, e.vie / e.max);
+      ch.fillStyle = e.c;
+      if (e.etoile) {
+        ch.save(); ch.translate(e.x, e.y); ch.rotate(e.vie / 9);
+        ch.fillRect(-e.r * 1.8, -0.7, e.r * 3.6, 1.4); ch.fillRect(-0.7, -e.r * 1.8, 1.4, e.r * 3.6);
+        ch.restore();
+      } else {
+        ch.beginPath(); ch.arc(e.x, e.y, e.r, 0, 6.283); ch.fill();
+      }
+    });
+    ch.globalAlpha = 1;
+    requestAnimationFrame(boucle);
+  }
+
+  /* ── La guirlande : branche de sapin, boules, nœuds, petites lumières ── */
+  /* ── La guirlande : branche de sapin, boules, nœuds, petites lumières ── */
+  function guirlande() {
+    var svg = $('guirlande'), NS = 'http://www.w3.org/2000/svg';
+    var graine = 11;   // hasard fixe : la guirlande est la même à chaque chargement
+    var alea = function () { graine = (graine * 16807) % 2147483647; return (graine - 1) / 2147483646; };
+    var guide = document.createElementNS(NS, 'path');
+    guide.setAttribute('d', 'M0 10 Q48 38 96 10 T192 10 T288 10 T384 10 T480 10');
+    guide.setAttribute('fill', 'none');
+    svg.appendChild(guide);
+    var L = guide.getTotalLength();
+    var f = function (n) { return n.toFixed(1); };
+
+    var aiguilles = '';
+    ['#082e1b', '#0d4428', '#145a34', '#1c7040', '#2a8a4f', '#3c9e5e'].forEach(function (c, couche) {
+      for (var s = 0; s < L; s += 2) {
+        var p = guide.getPointAtLength(s), q = guide.getPointAtLength(Math.min(L, s + 0.5));
+        var t = Math.atan2(q.y - p.y, q.x - p.x) || 0;
+        var a = t + (alea() < 0.5 ? -1 : 1) * (0.45 + alea() * 1.5);
+        var lg = 6 + alea() * 6 - couche * 0.7;
+        var x = p.x + (alea() - 0.5) * 5, y = p.y + (alea() - 0.5) * 5;
+        aiguilles += '<line x1="' + f(x) + '" y1="' + f(y) + '" x2="' + f(x + Math.cos(a) * lg) +
+                     '" y2="' + f(y + Math.sin(a) * lg) + '" stroke="' + c + '"/>';
+      }
+    });
+
+    var boules = '', couleurs = ['#d8262f', '#f2c14e', '#d8262f', '#e8edf5', '#d8262f'];
+    for (var k = 0; k < 5; k++) {
+      var bx = 48 + 96 * k;
+      boules += '<g class="boule" style="transform-origin:' + bx + 'px 24px">' +
+        '<line x1="' + bx + '" y1="24" x2="' + bx + '" y2="33" stroke="#e9d9a8" stroke-width=".8"/>' +
+        '<rect x="' + (bx - 2.6) + '" y="31.5" width="5.2" height="3.6" rx="1" fill="#c9a24a"/>' +
+        '<circle cx="' + bx + '" cy="42" r="7.2" fill="' + couleurs[k] + '"/>' +
+        '<ellipse cx="' + (bx - 2.5) + '" cy="39.2" rx="2.1" ry="1.3" fill="#fff" opacity=".6"/></g>';
+    }
+
+    var noeuds = '';
+    [96, 192, 288, 384].forEach(function (x) {
+      var y = 10;
+      noeuds += '<g fill="#c41e2a" stroke="#7d0c16" stroke-width=".7" stroke-linejoin="round">' +
+        '<path d="M' + x + ' ' + y + ' C' + (x - 11) + ' ' + (y - 9) + ' ' + (x - 13) + ' ' + (y + 4) + ' ' + x + ' ' + y + 'Z"/>' +
+        '<path d="M' + x + ' ' + y + ' C' + (x + 11) + ' ' + (y - 9) + ' ' + (x + 13) + ' ' + (y + 4) + ' ' + x + ' ' + y + 'Z"/>' +
+        '<path d="M' + (x - 1) + ' ' + (y + 1) + ' L' + (x - 6) + ' ' + (y + 13) + ' L' + (x - 2) + ' ' + (y + 11) + 'Z"/>' +
+        '<path d="M' + (x + 1) + ' ' + (y + 1) + ' L' + (x + 6) + ' ' + (y + 13) + ' L' + (x + 2) + ' ' + (y + 11) + 'Z"/>' +
+        '<circle cx="' + x + '" cy="' + y + '" r="2.4"/></g>';
+    });
+
+    var lumieres = '', chaudes = ['#ffe9a8', '#fff6dc', '#ffd36b'];
+    for (var s = 7; s < L; s += 15) {
+      var p = guide.getPointAtLength(s);
+      lumieres += '<circle class="ampoule" cx="' + f(p.x + (alea() - 0.5) * 7) + '" cy="' + f(p.y + (alea() - 0.5) * 7) +
+                  '" r="1.8" fill="' + chaudes[Math.floor(alea() * 3)] + '" filter="url(#lueur)"/>';
+    }
+
+    svg.removeChild(guide);
+    svg.insertAdjacentHTML('beforeend',
+      '<g stroke-width="1.3" stroke-linecap="round">' + aiguilles + '</g>' +
+      '<g>' + boules + '</g>' + noeuds + '<g>' + lumieres + '</g>');
+  }
+
+  /* ── Entrer, sortir, revenir ────────────────────────── */
+  function entrer() {
+    var c = $('code').value.trim();
+    if (!/^\d{4}$/.test(c)) { $('code-erreur').textContent = 'Il faut 4 chiffres.'; return; }
+    $('code-erreur').textContent = '';
+    $('entrer').disabled = true;
+    appel('entrer', { code: c }, function (r) {
+      $('entrer').disabled = false;
+      code = c; garderCode(c);
+      recevoir(r);
+      render();
+    }, function (m) { $('entrer').disabled = false; $('code-erreur').textContent = m; });
+  }
+
+  // Une révélation ou une fenêtre en cours : on ne redessine pas la page sous les doigts.
+  function occupe() {
+    return !$('voile').hidden || !!document.querySelector('#boule[data-tourne], #cadeau.secoue, #cadeau.ouvert');
+  }
+
+  // Relit son état (quelqu'un a pu échanger avec nous entre-temps). Ne redessine que si quelque chose a changé.
+  function rafraichir(force) {
+    if (!code || (!force && occupe())) return;
+    appel('entrer', { code: code }, function (r) {
+      var cle = function (x) { return [x.personne, x.aDevoiler, x.pourquoi, x.aChange, x.attente, x.siChange].join('|'); };
+      if (!force && S && cle(S) === cle(r)) return;
+      recevoir(r);
+      render();
+      if (S.aDevoiler) versPaquet();
+    }, function (m) { if (force) toast(m); });
+  }
+
+  $('entrer').addEventListener('click', entrer);
+  $('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') entrer(); });
+  $('code').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); });
+  $('sortir').addEventListener('click', function () { code = null; S = null; garderCode(null); $('code').value = ''; render(); });
+  $('b-admin').addEventListener('click', ouvrirAdmin);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') rafraichir(false); });
+
+  window.addEventListener('resize', taille);
+  guirlande();
+  compte();
+  taille();
+  render();
+  if (!reduit) requestAnimationFrame(boucle);
+
+  var deja = codeGarde();
+  if (deja) {
+    $('code').value = deja;
+    appel('entrer', { code: deja }, function (r) { code = deja; recevoir(r); render(); },
+          function () { garderCode(null); $('code').value = ''; });
+  }
+})();
+</script>
