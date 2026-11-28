@@ -34,8 +34,10 @@ et écrit dans la feuille. Pas de serveur à tenir, pas de compte à créer.
   droit à la surprise.
 - **Le Super Admin** remélange une sélection d'au moins trois personnes
   (personne ne retombe sur la même, ni sur soi), ou réinitialise tout. Le
-  sucre d'orge, sur la ligne de quelqu'un qui a déjà changé, lui rend son
-  changement : il garde sa personne et peut changer une fois de plus.
+  sucre d'orge, sur la ligne de quelqu'un qui a tiré, le remet à zéro (deux
+  clics) : tirage, changement et première visite effacés, il retire à sa
+  prochaine visite. Si tous les autres ont déjà tiré, il retombe sur la même
+  personne, seul nom libre : pour lui en donner une autre, le remélanger.
 - **La boule** est dessinée en WebGL2. Sans WebGL2, la page passe à un
   paquet à ouvrir, puis au prénom en lettres d'or.
 
