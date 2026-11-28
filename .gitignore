@@ -1,0 +1,14 @@
+# ─── Identifiants et secrets : JAMAIS versionnés ───────────────────────
+# Jeton OAuth Google écrit par « clasp login »
+.clasprc.json
+*.clasprc.json
+
+# Contient le Script ID du projet Apps Script
+.clasp.json
+
+# ─── Généré localement ────────────────────────────────────────────────
+tools/apercu.html
+
+# ─── Divers ───────────────────────────────────────────────────────────
+.DS_Store
+node_modules/

@@ -1,0 +1,21 @@
+# ⚠️ clasp pousse TOUT ce qui n'est pas exclu ici.
+# Sans cette liste, le jeton OAuth (.clasprc.json) partirait sur Apps Script.
+
+# Identifiants — ne doivent JAMAIS quitter cette machine
+.clasprc.json
+.clasp.json
+
+# Page vitrine GitHub Pages — n'a rien à faire dans le projet Apps Script
+docs/**
+
+# Outils locaux, hors application
+tests/**
+tools/**
+node_modules/**
+
+# Documentation et divers
+README.md
+.claspignore
+.gitignore
+.DS_Store
+**/*.md
