@@ -7,7 +7,7 @@ Fait pour un Noël entre amis, sur le modèle de l'app
 [Halloween](https://github.com/BlueGrizzliBear/halloween). Rien de sérieux,
 mais ça marche.
 
-**[Voir la page](https://bluegrizzlibear.github.io/noel/)** *(réservée aux participants)*
+**[Voir la page](https://bluegrizzlibear.github.io/secret-santa/)** *(réservée aux participants)*
 
 ![Aperçu](docs/og.png)
 
@@ -94,7 +94,7 @@ node tests/run-tests.js
 5. **La vitrine.** Coller cette URL dans `docs/index.html` (la variable `APP`,
    seul endroit où elle est écrite), pousser, puis sur GitHub : **Settings ▸
    Pages ▸ Deploy from a branch ▸ `main` ▸ `/docs`**. Le lien à partager
-   devient `https://bluegrizzlibear.github.io/noel/`.
+   devient `https://bluegrizzlibear.github.io/secret-santa/`.
 6. **Les invitations.** Menu 🎄 Noël ▸ **Afficher la liste à distribuer** :
    à chacun le lien et son code.
 

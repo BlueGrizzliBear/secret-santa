@@ -27,7 +27,7 @@ function doGet() {
   return HtmlService.createTemplateFromFile('Index').evaluate()
       .setTitle('Secret Santa — Noël 2026')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
-      // Autorise l'intégration dans la page vitrine (bluegrizzlibear.github.io/noel),
+      // Autorise l'intégration dans la page vitrine (bluegrizzlibear.github.io/secret-santa),
       // pour que chacun garde une adresse courte du début à la fin.
       .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
